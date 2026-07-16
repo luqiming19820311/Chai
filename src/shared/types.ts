@@ -25,6 +25,19 @@ export interface LLMMultiConfig {
 
 // ========== 插件配置 ==========
 
+export const VOCAB_LEVELS = [
+  "all",
+  "junior",
+  "senior",
+  "gaokao",
+  "cet4",
+  "cet6",
+  "postgraduate",
+  "advanced",
+] as const;
+
+export type VocabLevel = typeof VOCAB_LEVELS[number];
+
 export interface BaitConfig {
   llm: LLMMultiConfig;
   sensitivity: number; // 1-5，自动处理灵敏度
@@ -32,6 +45,8 @@ export interface BaitConfig {
   chunkGranularity: "coarse" | "medium" | "fine"; // 拆分颗粒度
   chunkIntensity: number; // 1-5，渲染力度
   disabledSites: string[]; // hostname 黑名单
+  globalEnabled: boolean; // 扩展总开关
+  vocabLevel: VocabLevel; // 生词标注门槛
 }
 
 export const DEFAULT_PROVIDERS: Record<ProviderKey, ProviderConfig> = {
@@ -52,6 +67,8 @@ export const DEFAULT_CONFIG: BaitConfig = {
   chunkGranularity: "fine",
   chunkIntensity: 5,
   disabledSites: [],
+  globalEnabled: true,
+  vocabLevel: "all",
 };
 
 /**
@@ -69,6 +86,10 @@ export function normalizeConfig(raw?: Partial<BaitConfig>): BaitConfig {
     };
   }
 
+  const vocabLevel = VOCAB_LEVELS.includes(raw?.vocabLevel as VocabLevel)
+    ? raw!.vocabLevel as VocabLevel
+    : DEFAULT_CONFIG.vocabLevel;
+
   return {
     ...DEFAULT_CONFIG,
     ...raw,
@@ -79,6 +100,10 @@ export function normalizeConfig(raw?: Partial<BaitConfig>): BaitConfig {
     disabledSites: Array.isArray(raw?.disabledSites)
       ? [...raw.disabledSites]
       : [],
+    globalEnabled: typeof raw?.globalEnabled === "boolean"
+      ? raw.globalEnabled
+      : DEFAULT_CONFIG.globalEnabled,
+    vocabLevel,
   };
 }
 
@@ -128,6 +153,7 @@ export type Message =
   | { type: "hasApiKey" }
   | { type: "getConfig" }
   | { type: "updateConfig"; config: Partial<BaitConfig> }
+  | { type: "setGlobalEnabled"; enabled: boolean }
   | { type: "checkActive" }
   | { type: "toggleSite"; hostname: string }
   | { type: "pauseTab"; tabId: number }

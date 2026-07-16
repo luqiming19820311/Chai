@@ -40,6 +40,37 @@ async function updateConfig(partial: Partial<BaitConfig>): Promise<BaitConfig> {
   return updated;
 }
 
+async function resolveStateForTab(
+  tabId: number,
+  url: string,
+  config: BaitConfig,
+) {
+  const hostname = getHostname(url);
+  const siteEnabled = !!hostname && !config.disabledSites.includes(hostname);
+  return resolveTabState(config.globalEnabled, siteEnabled, await isTabPaused(tabId));
+}
+
+async function syncTabRuntimeState(
+  tab: chrome.tabs.Tab,
+  config: BaitConfig,
+): Promise<void> {
+  if (!tab.id || !tab.url) return;
+  const state = await resolveStateForTab(tab.id, tab.url, config);
+  updateIcon(tab.id, state === "active");
+  if (state === "active") {
+    chrome.tabs.sendMessage(tab.id, { type: "activate" }).catch(() => {});
+  } else {
+    chrome.tabs.sendMessage(tab.id, { type: "deactivate" }).catch(() => {});
+  }
+}
+
+async function setGlobalEnabled(enabled: boolean): Promise<BaitConfig> {
+  const config = await updateConfig({ globalEnabled: enabled });
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(tabs.map(tab => syncTabRuntimeState(tab, config)));
+  return config;
+}
+
 // ========== 站点开关 ==========
 
 function getHostname(url: string): string {
@@ -309,9 +340,10 @@ async function handleMessage(
       const tabId = sender.tab?.id;
       const tabUrl = sender.tab?.url ?? "";
       const hostname = getHostname(tabUrl);
-      const siteOn = hostname ? await isSiteEnabled(hostname) : false;
+      const config = await getConfig();
+      const siteOn = hostname ? !config.disabledSites.includes(hostname) : false;
       const paused = tabId !== undefined && await isTabPaused(tabId);
-      const active = resolveTabState(siteOn, paused) === "active";
+      const active = resolveTabState(config.globalEnabled, siteOn, paused) === "active";
       if (tabId !== undefined) updateIcon(tabId, active);
       return { active };
     }
@@ -326,9 +358,11 @@ async function handleMessage(
           const tabHost = getHostname(tab.url);
           if (tabHost === hostname) {
             await setTabPaused(tab.id, false);
-            updateIcon(tab.id, result.enabled);
+            const config = await getConfig();
+            const active = config.globalEnabled && result.enabled;
+            updateIcon(tab.id, active);
             chrome.tabs.sendMessage(tab.id, {
-              type: result.enabled ? "activate" : "deactivate",
+              type: active ? "activate" : "deactivate",
             }).catch(() => {});
           }
         }
@@ -355,8 +389,11 @@ async function handleMessage(
 
     case "getTabState": {
       const { tabId, hostname } = message;
-      const enabled = hostname ? await isSiteEnabled(hostname) : false;
-      return { state: resolveTabState(enabled, await isTabPaused(tabId)) };
+      const config = await getConfig();
+      const enabled = hostname ? !config.disabledSites.includes(hostname) : false;
+      return {
+        state: resolveTabState(config.globalEnabled, enabled, await isTabPaused(tabId)),
+      };
     }
 
     case "hasApiKey": {
@@ -370,6 +407,9 @@ async function handleMessage(
 
     case "updateConfig":
       return updateConfig(message.config);
+
+    case "setGlobalEnabled":
+      return setGlobalEnabled(message.enabled);
 
     case "saveSentence": {
       try {
@@ -412,9 +452,8 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
   try {
     const tab = await chrome.tabs.get(activeInfo.tabId);
     if (tab.url) {
-      const hostname = getHostname(tab.url);
-      const siteOn = hostname ? await isSiteEnabled(hostname) : false;
-      const active = resolveTabState(siteOn, await isTabPaused(activeInfo.tabId)) === "active";
+      const config = await getConfig();
+      const active = await resolveStateForTab(activeInfo.tabId, tab.url, config) === "active";
       updateIcon(activeInfo.tabId, active);
     }
   } catch {
@@ -424,9 +463,8 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status === "complete" && tab.url) {
-    const hostname = getHostname(tab.url);
-    const siteOn = hostname ? await isSiteEnabled(hostname) : false;
-    const active = resolveTabState(siteOn, await isTabPaused(tabId)) === "active";
+    const config = await getConfig();
+    const active = await resolveStateForTab(tabId, tab.url, config) === "active";
     updateIcon(tabId, active);
   }
 });

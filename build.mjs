@@ -20,6 +20,7 @@ function copyStaticFiles() {
 
   // HTML 文件
   cpSync("popup.html", "dist/popup.html");
+  cpSync("popup.css", "dist/popup.css");
   cpSync("options.html", "dist/options.html");
 
   // CSS 文件

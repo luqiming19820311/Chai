@@ -1,3 +1,5 @@
+import type { VocabLevel } from "./types.ts";
+
 /**
  * 生词标注系统
  *
@@ -6,10 +8,10 @@
  * 2. LLM 语境化释义 — 仅在调 LLM 时获得
  *
  * 过滤规则：
- * - 常用词（ECDICT BNC/FRQ ≤ 5000）不标注
+ * - 按用户选择的累计词汇等级过滤
  * - 词形变体还原到原形后判断（ECDICT exchange 字段）
  * - 用户已标记"已掌握"的词不标注
- * - 太短的词（< 3 字母）不标注
+ * - “尽量标注”覆盖所有有离线释义的英文词
  */
 
 // ========== 类型 ==========
@@ -24,6 +26,18 @@ export interface VocabAnnotation {
 let frequencySet: Set<string> | null = null;
 let dictMap: Map<string, string> | null = null;
 let lemmaMap: Map<string, string> | null = null;
+let vocabularyLevelMap: Map<string, number> | null = null;
+
+const VOCAB_LEVEL_THRESHOLDS: Record<VocabLevel, number> = {
+  all: 0,
+  junior: 1,
+  senior: 2,
+  gaokao: 3,
+  cet4: 4,
+  cet6: 5,
+  postgraduate: 6,
+  advanced: 7,
+};
 
 // ========== 数据加载 ==========
 
@@ -57,22 +71,29 @@ export function loadLemmaMap(entries: Record<string, string>): void {
   }
 }
 
+/** 初始化累计词汇等级索引（数字越小越基础） */
+export function loadVocabularyLevels(entries: Record<string, number>): void {
+  vocabularyLevelMap = new Map();
+  for (const [word, level] of Object.entries(entries)) {
+    vocabularyLevelMap.set(word.toLowerCase(), level);
+  }
+}
+
 /**
  * 检查数据是否已加载
  */
 export function isLoaded(): boolean {
-  return frequencySet !== null && dictMap !== null;
+  return dictMap !== null && vocabularyLevelMap !== null;
 }
 
 // ========== 核心逻辑 ==========
 
-/** 不标注的词：太短、纯数字、含特殊字符、缩写 */
-function shouldSkipWord(word: string): boolean {
-  if (word.length < 3) return true;
+/** 不标注的词：纯数字、含特殊字符；分级档位继续跳过缩写形式 */
+function shouldSkipWord(word: string, vocabLevel: VocabLevel): boolean {
   if (/^\d+$/.test(word)) return true;
-  if (/[^a-zA-Z'-]/.test(word)) return true;
-  // 跳过英文缩写：don't, won't, I'm, he's, they're 等
-  if (word.includes("'")) return true;
+  if (/[^a-zA-Z']/.test(word)) return true;
+  // 撇号词保持完整；仅“尽量标注”尝试从词典查找，不拆成无意义片段
+  if (word.includes("'") && vocabLevel !== "all") return true;
   return false;
 }
 
@@ -167,11 +188,14 @@ function lookupDictionary(word: string): string | null {
 export function annotateWords(
   text: string,
   knownWords: Set<string>,
+  vocabLevel: VocabLevel = "all",
 ): VocabAnnotation[] {
-  if (!frequencySet || !dictMap) return [];
+  if (!dictMap || !vocabularyLevelMap) return [];
 
   // 提取所有英文单词（去重）
-  const wordMatches = text.match(/\b[a-zA-Z][a-zA-Z'-]*[a-zA-Z]\b|[a-zA-Z]{3,}\b/g);
+  // 连字符是单词边界，team-inspired 应分别识别为 team 和 inspired。
+  // 撇号词保持完整，避免把 don't 拆成 don 和 t。
+  const wordMatches = text.match(/\b[a-zA-Z]+(?:'[a-zA-Z]+)?\b/g);
   if (!wordMatches) return [];
 
   const seen = new Set<string>();
@@ -185,9 +209,15 @@ export function annotateWords(
     seen.add(lower);
 
     // 跳过条件
-    if (shouldSkipWord(word)) continue;
-    if (isCommonWord(word)) continue;
+    if (shouldSkipWord(word, vocabLevel)) continue;
     if (knownWords.has(lower)) continue;
+
+    const threshold = VOCAB_LEVEL_THRESHOLDS[vocabLevel];
+    const candidates = getStemCandidates(word);
+    const wordLevel = vocabularyLevelMap
+      ? Math.min(...candidates.map(candidate => vocabularyLevelMap!.get(candidate) ?? Infinity))
+      : Infinity;
+    if (wordLevel <= threshold) continue;
 
     // 在词典中查找释义
     const dictDef = lookupDictionary(word);
@@ -218,4 +248,5 @@ export function resetAll(): void {
   frequencySet = null;
   dictMap = null;
   lemmaMap = null;
+  vocabularyLevelMap = null;
 }

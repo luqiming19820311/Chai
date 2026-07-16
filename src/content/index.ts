@@ -11,7 +11,7 @@
 import { isEnglish } from "../shared/rule-engine.ts";
 import { scanSplit, toChunkedString } from "../shared/scan-rules.ts";
 import {
-  loadFrequencyList, loadDictionary, loadLemmaMap,
+  loadDictionary, loadLemmaMap, loadVocabularyLevels,
   annotateWords, toNewWordsFormat, isLoaded,
 } from "../shared/vocab.ts";
 import type { BaitConfig, ChunkResult, BackgroundMessage } from "../shared/types.ts";
@@ -22,9 +22,9 @@ import { compactScanRoots } from "./scan-roots.ts";
 
 // ========== 词汇数据（构建时打包）==========
 
-import wordFrequency from "../../data/word-frequency.json";
 import dictEntries from "../../data/dict-ecdict.json";
 import lemmaEntries from "../../data/lemma-map.json";
+import vocabularyLevels from "../../data/vocab-levels.json";
 
 // ========== 状态 ==========
 
@@ -170,9 +170,9 @@ async function init(): Promise<void> {
   setupTooltip();
 
   // 加载词汇数据
-  loadFrequencyList(wordFrequency as string[]);
   loadDictionary(dictEntries as Record<string, string>);
   loadLemmaMap(lemmaEntries as Record<string, string>);
+  loadVocabularyLevels(vocabularyLevels as Record<string, number>);
 
   // 加载用户已掌握的词
   try {
@@ -259,7 +259,11 @@ function pauseProcessing(): void {
 }
 
 function resumeProcessing(): void {
-  if (!isActive || !isPaused) return;
+  if (!isActive) {
+    activate();
+    return;
+  }
+  if (!isPaused) return;
   isPaused = false;
 
   // 恢复：重新隐藏原文 + 显示分块
@@ -315,6 +319,10 @@ function onStorageChanged(changes: { [key: string]: chrome.storage.StorageChange
   }
   if (changes.scanThreshold) {
     config.scanThreshold = changes.scanThreshold.newValue as typeof config.scanThreshold;
+    needReprocess = true;
+  }
+  if (changes.vocabLevel) {
+    config.vocabLevel = changes.vocabLevel.newValue as typeof config.vocabLevel;
     needReprocess = true;
   }
 
@@ -649,9 +657,15 @@ function processElementWithLinks(el: Element, text: string): void {
     }
   }
 
+  const vocabAnnotations = isLoaded()
+    ? annotateWords(text, knownWords, config.vocabLevel)
+    : [];
+
   if (breakpoints.length === 0) {
-    // 没有断点 → 不拆分，走手动触发
-    addManualTrigger(el, text);
+    // 没有断点 → 保持原排版，但词汇标注仍独立显示
+    if (!insertVocabOnlyClone(el, clone, text, vocabAnnotations)) {
+      addManualTrigger(el, text);
+    }
     return;
   }
 
@@ -697,7 +711,6 @@ function processElementWithLinks(el: Element, text: string): void {
   }
 
   // 6. Vocab 标注：在克隆中的非 URL 文本节点上标记生词
-  const vocabAnnotations = isLoaded() ? annotateWords(text, knownWords) : [];
   if (vocabAnnotations.length > 0) {
     applyVocabToClone(clone, vocabAnnotations);
   }
@@ -779,6 +792,29 @@ function applyVocabToClone(
       void after; // after 保留在 DOM 中
     }
   }
+}
+
+/**
+ * 句子无需拆分时，用视觉等价的克隆承载词汇标注。
+ * 原始元素保持不改动，避免破坏 React/Lit 等页面框架绑定。
+ */
+function insertVocabOnlyClone(
+  originalEl: Element,
+  clone: HTMLElement,
+  text: string,
+  annotations: { word: string; definition: string }[],
+): boolean {
+  if (annotations.length === 0) return false;
+
+  clone.removeAttribute("id");
+  applyVocabToClone(clone, annotations);
+  clone.classList.add("enlearn-chunked", "enlearn-vocab-only");
+  clone.setAttribute("data-original", text);
+  clone.style.setProperty("display", "block", "important");
+  copyFontStyles(originalEl, clone);
+  insertChunkedElement(originalEl, clone);
+  addManualTrigger(clone, text, originalEl);
+  return true;
 }
 
 // ========== DOM 扫描 ==========
@@ -943,7 +979,7 @@ function processTextElement(el: Element, text: string): void {
 
   // 生词标注（不管是否拆分）
   const vocabAnnotations = isLoaded()
-    ? annotateWords(text, knownWords)
+    ? annotateWords(text, knownWords, config.vocabLevel)
     : [];
 
   // 收集生词列表（只要词）
@@ -964,8 +1000,11 @@ function processTextElement(el: Element, text: string): void {
       insertChunkedElement(el, chunkedEl);
     }
   } else {
-    // 没拆开 → 保留原始 DOM，只在原始元素上挂手动触发
-    addManualTrigger(el, text);
+    // 没拆开 → 保持原排版，同时独立显示词汇标注
+    const clone = el.cloneNode(true) as HTMLElement;
+    if (!insertVocabOnlyClone(el, clone, text, vocabAnnotations)) {
+      addManualTrigger(el, text);
+    }
   }
 
   // fire-and-forget 存句到 pending_sentences
@@ -980,7 +1019,7 @@ function isEnlearnElement(el: Element): boolean {
 
 const TRIGGER_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="1" y1="3" x2="13" y2="3"/><line x1="4" y1="7" x2="13" y2="7"/><line x1="7" y1="11" x2="13" y2="11"/></svg>`;
 
-function addManualTrigger(el: Element, text: string): void {
+function addManualTrigger(el: Element, text: string, sourceEl?: Element): void {
   el.setAttribute("data-enlearn-trigger", "1");
   el.classList.add("enlearn-trigger-wrap");
 
@@ -1016,7 +1055,7 @@ function addManualTrigger(el: Element, text: string): void {
         const scanResult = scanSplit(text, "short", "fine");
         if (scanResult.chunks.length > 1) {
           const vocabAnnotations = isLoaded()
-            ? annotateWords(text, knownWords)
+            ? annotateWords(text, knownWords, config.vocabLevel)
             : [];
           result = {
             original: text,
@@ -1030,8 +1069,10 @@ function addManualTrigger(el: Element, text: string): void {
       if (result) {
         const chunkedEl = createChunkedElement(result, config.chunkIntensity);
         if (chunkedEl) {
-          copyFontStyles(el, chunkedEl);
-          insertChunkedElement(el, chunkedEl);
+          const originalEl = sourceEl ?? el;
+          copyFontStyles(originalEl, chunkedEl);
+          if (sourceEl) el.remove();
+          insertChunkedElement(originalEl, chunkedEl);
           btn.remove();
 
           // 手动触发 → 标记 manual: true

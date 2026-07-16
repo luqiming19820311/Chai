@@ -4,8 +4,8 @@
  *
  * 输入：/tmp/ecdict.csv（从 github.com/skywind3000/ECDICT 下载）
  * 输出：
- *   data/word-frequency.json — 常用词列表（BNC/FRQ <= 5000），不标注这些词
- *   data/dict-ecdict.json   — 生词词典（有释义、非常用词），用于标注
+ *   data/word-frequency.json — 常用词列表（BNC/FRQ <= 5000），用于词汇等级构建
+ *   data/dict-ecdict.json   — 离线词典（含基础词、高频词和缩写），用于标注
  *   data/lemma-map.json     — 词形变体 → 原形映射，用于词形还原
  *
  * 用法：node scripts/build-dict-from-ecdict.mjs [--csv /path/to/ecdict.csv]
@@ -109,8 +109,8 @@ function shortenTranslation(trans) {
   return line;
 }
 
-// ========== 基础词排除表 ==========
-// 这些词及其所有变形永远不该出现在词典里，任何英语学习者都认识
+// ========== 基础词表 ==========
+// 这些词保留为基础等级，同时写入词典供“尽量标注”使用。
 const BASIC_WORDS = new Set([
   // be 动词
   'be', 'is', 'am', 'are', 'was', 'were', 'been', 'being',
@@ -279,8 +279,17 @@ let skippedNoTrans = 0;
 let skippedNonAscii = 0;
 
 for (const row of rows) {
-  const word = row.word?.trim().toLowerCase();
+  const sourceWord = row.word?.trim();
+  const word = sourceWord?.toLowerCase();
   if (!word) continue;
+  const isAcronym = /^[A-Z]{2,}$/.test(sourceWord);
+  const declaredBase = (row.exchange || '')
+    .split('/')
+    .find(part => part.startsWith('0:'))
+    ?.slice(2)
+    .split(',')[0]
+    .toLowerCase();
+  const isInflectedEntry = !!declaredBase && declaredBase !== word;
 
   // 跳过多词短语
   if (word.includes(' ') || word.includes('/')) {
@@ -311,15 +320,29 @@ for (const row of rows) {
 
   allWordsWithFreq.set(word, minFreq);
 
-  // 基础词：永远不进词典（is, are, do, go, man, good 等）
+  // 基础词：保留在常用词列表，同时写入词典供“尽量标注”使用
   if (BASIC_WORDS.has(word)) {
-    commonWords.add(word); // 也加入常用词确保运行时不标注
+    commonWords.add(word);
+    // 避免 USES、US 等缩写覆盖普通词及其词形释义。
+    if (!isAcronym && !isInflectedEntry) dict[word] = shortenTranslation(trans);
     continue;
   }
 
-  // 常用词：加入词频列表
+  // 常用词：保留等级依据，同时写入词典供“尽量标注”使用
   if (minFreq <= COMMON_WORD_THRESHOLD) {
     commonWords.add(word);
+    if (!isInflectedEntry && (!isAcronym || !dict[word])) {
+      dict[word] = shortenTranslation(trans);
+    }
+    continue;
+  }
+
+  // 明确声明原形的词形条目统一通过 lemma 查原形，避免 uses 等歧义释义。
+  if (isInflectedEntry) continue;
+
+  // AI、API 等缩写即使词频较低也保留中文释义
+  if (isAcronym) {
+    dict[word] = shortenTranslation(trans);
     continue;
   }
 
@@ -395,7 +418,7 @@ for (const [variant, base] of Object.entries(lemmaMap)) {
 // - base 在常用词或词典里（否则查到原形也没用）
 const prunedLemma = {};
 for (const [variant, base] of Object.entries(lemmaMap)) {
-  if (commonWords.has(variant) || dict[variant]) continue; // variant 已直接覆盖
+  if (dict[variant]) continue; // variant 已直接覆盖
   if (commonWords.has(base) || dict[base]) {
     prunedLemma[variant] = base;
   }

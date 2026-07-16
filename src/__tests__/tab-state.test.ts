@@ -3,7 +3,12 @@ import { resolveTabState, transitionTabState } from "../background/tab-state.ts"
 
 describe("tab state", () => {
   it("gives a disabled site priority over a stale paused flag", () => {
-    expect(resolveTabState(false, true)).toBe("disabled");
+    expect(resolveTabState(true, false, true)).toBe("disabled");
+  });
+
+  it("gives the global switch priority over site and page state", () => {
+    expect(resolveTabState(false, true, false)).toBe("disabled");
+    expect(resolveTabState(false, true, true)).toBe("disabled");
   });
 
   it("restores a re-enabled site to active instead of stale paused", () => {

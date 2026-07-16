@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   loadFrequencyList,
   loadDictionary,
+  loadLemmaMap,
+  loadVocabularyLevels,
   annotateWords,
   isCommonWord,
   toNewWordsFormat,
@@ -10,27 +12,34 @@ import {
 
 import frequencyWords from "../../tests/fixtures/word-frequency-test.json";
 import dictEntries from "../../tests/fixtures/dict-test.json";
+import productionDictionary from "../../data/dict-ecdict.json";
+import productionLemmaMap from "../../data/lemma-map.json";
+import productionVocabularyLevels from "../../data/vocab-levels.json";
 
 beforeEach(() => {
   resetAll();
   loadFrequencyList(frequencyWords);
   loadDictionary(dictEntries);
+  loadVocabularyLevels({
+    algorithm: 1,
+    heuristic: 2,
+    refactor: 3,
+    immutable: 4,
+    paradigm: 5,
+    ubiquitous: 6,
+    interoperability: 7,
+  });
 });
 
-// ========== 验收标准：词频过滤 ==========
+// ========== 验收标准：基础过滤 ==========
 
-describe("词频过滤", () => {
-  it("常用词不标注", () => {
+describe("基础过滤", () => {
+  it("无离线释义的词不标注", () => {
     const result = annotateWords(
       "The team will develop a new project for the company.",
       new Set(),
     );
-    // "team", "develop", "project", "company" 都在常用词表中
-    const annotatedWords = result.map(a => a.word);
-    expect(annotatedWords).not.toContain("team");
-    expect(annotatedWords).not.toContain("develop");
-    expect(annotatedWords).not.toContain("project");
-    expect(annotatedWords).not.toContain("company");
+    expect(result).toEqual([]);
   });
 
   it("超出词频表的词标注", () => {
@@ -50,17 +59,95 @@ describe("词频过滤", () => {
     expect(isCommonWord("The")).toBe(true); // 大小写不敏感
   });
 
-  it("太短的词不标注", () => {
-    const result = annotateWords("Is it OK to go?", new Set());
-    const annotatedWords = result.map(a => a.word);
-    // "is", "it", "ok", "to", "go" 都太短（< 3 字母）或在常用词中
-    expect(annotatedWords.length).toBe(0);
+  it("尽量标注包含有释义的短词和缩写", () => {
+    loadDictionary({ a: "art. 一个", ai: "n. 人工智能", to: "prep. 到" });
+    loadVocabularyLevels({ a: 1, ai: 7, to: 1 });
+
+    expect(annotateWords("A AI to", new Set(), "all").map(item => item.word))
+      .toEqual(["a", "ai", "to"]);
+    expect(annotateWords("A AI to", new Set(), "junior").map(item => item.word))
+      .toEqual(["ai"]);
   });
 
   it("纯数字不标注", () => {
     const result = annotateWords("There are 12345 items.", new Set());
     const annotatedWords = result.map(a => a.word);
     expect(annotatedWords).not.toContain("12345");
+  });
+});
+
+describe("分级词汇过滤", () => {
+  const text = "Algorithm heuristic refactor immutable paradigm ubiquitous interoperability obfuscate.";
+
+  it("尽量标注位于第一档且标注数量最多", () => {
+    const result = annotateWords(text, new Set(), "all");
+    expect(result.map(item => item.word)).toEqual([
+      "algorithm",
+      "heuristic",
+      "refactor",
+      "immutable",
+      "paradigm",
+      "ubiquitous",
+      "interoperability",
+      "obfuscate",
+    ]);
+  });
+
+  it("八档结果按累计门槛只减不增", () => {
+    const levels = [
+      "all",
+      "junior",
+      "senior",
+      "gaokao",
+      "cet4",
+      "cet6",
+      "postgraduate",
+      "advanced",
+    ] as const;
+    const counts = levels.map(level => annotateWords(text, new Set(), level).length);
+    expect(counts).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+  });
+
+  it("词形变化按原形等级过滤", () => {
+    loadVocabularyLevels({ deploy: 4 });
+    loadDictionary({ ...dictEntries, deploy: "v. 部署" });
+    expect(annotateWords("The system deployed safely.", new Set(), "gaokao").map(item => item.word))
+      .toContain("deployed");
+    expect(annotateWords("The system deployed safely.", new Set(), "cet4").map(item => item.word))
+      .not.toContain("deployed");
+  });
+
+  it("所有档位始终跳过已掌握词", () => {
+    expect(annotateWords("Obfuscate this value.", new Set(["obfuscate"]), "all"))
+      .toEqual([]);
+  });
+});
+
+describe("尽量标注回归", () => {
+  it("标注截图段落中所有有离线释义的单词", () => {
+    resetAll();
+    loadDictionary(productionDictionary);
+    loadLemmaMap(productionLemmaMap);
+    loadVocabularyLevels(productionVocabularyLevels);
+
+    const text = [
+      "One Aqara Forum member created a World Cup automation that:",
+      "Detects live matches via a custom API.",
+      "Uses AI to generate team-inspired lighting.",
+      "Adjusts brightness before kickoff.",
+      "Announces the start of each match automatically.",
+      "A great example of event-driven smart home automation.",
+    ].join(" ");
+
+    const annotations = annotateWords(text, new Set(), "all");
+    const words = annotations.map(item => item.word);
+
+    expect(words).toHaveLength(39);
+    expect(words).not.toContain("aqara");
+    expect(words).toEqual(expect.arrayContaining([
+      "a", "of", "to", "ai", "api", "team", "inspired", "event", "driven",
+    ]));
+    expect(annotations.find(item => item.word === "uses")?.definition).toContain("使用");
   });
 });
 

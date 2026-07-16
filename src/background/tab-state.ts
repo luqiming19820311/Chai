@@ -1,8 +1,12 @@
 export type TabState = "active" | "paused" | "disabled";
 export type TabStateEvent = "pause" | "resume" | "disable" | "enable";
 
-export function resolveTabState(siteEnabled: boolean, paused: boolean): TabState {
-  if (!siteEnabled) return "disabled";
+export function resolveTabState(
+  globalEnabled: boolean,
+  siteEnabled: boolean,
+  paused: boolean,
+): TabState {
+  if (!globalEnabled || !siteEnabled) return "disabled";
   return paused ? "paused" : "active";
 }
 

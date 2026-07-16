@@ -25,6 +25,21 @@ class MemoryStorage implements StorageAreaLike {
 }
 
 describe("config storage", () => {
+  it("defaults to globally enabled and 尽量标注", () => {
+    const config = normalizeConfig(undefined);
+    expect(config.globalEnabled).toBe(true);
+    expect(config.vocabLevel).toBe("all");
+  });
+
+  it("normalizes invalid vocabulary levels without changing valid preferences", () => {
+    const invalid = normalizeConfig({ vocabLevel: "invalid" as never, globalEnabled: false });
+    const valid = normalizeConfig({ vocabLevel: "cet6", globalEnabled: false });
+
+    expect(invalid.vocabLevel).toBe("all");
+    expect(invalid.globalEnabled).toBe(false);
+    expect(valid.vocabLevel).toBe("cet6");
+  });
+
   it("stores API keys locally and strips them from sync storage", async () => {
     const sync = new MemoryStorage();
     const local = new MemoryStorage();
