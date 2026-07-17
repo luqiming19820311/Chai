@@ -7,6 +7,7 @@
  *   data/word-frequency.json — 常用词列表（BNC/FRQ <= 5000），用于词汇等级构建
  *   data/dict-ecdict.json   — 离线词典（含基础词、高频词和缩写），用于标注
  *   data/lemma-map.json     — 词形变体 → 原形映射，用于词形还原
+ *   data/word-phonetics.json — 已收录词及词形的离线音标
  *
  * 用法：node scripts/build-dict-from-ecdict.mjs [--csv /path/to/ecdict.csv]
  */
@@ -426,7 +427,22 @@ for (const [variant, base] of Object.entries(lemmaMap)) {
 Object.keys(lemmaMap).forEach(k => delete lemmaMap[k]);
 Object.assign(lemmaMap, prunedLemma);
 
-// ---------- 4. 合并现代词汇补充 ----------
+// ---------- 4. 构建音标表 ----------
+
+const phoneticTargets = new Set([
+  ...Object.keys(dict),
+  ...Object.keys(lemmaMap),
+  ...Object.values(lemmaMap),
+]);
+const phonetics = {};
+for (const row of rows) {
+  const word = row.word?.trim().toLowerCase();
+  const phonetic = row.phonetic?.trim();
+  if (!word || !phonetic || !phoneticTargets.has(word) || phonetics[word]) continue;
+  phonetics[word] = phonetic.replace(/'/g, 'ˈ');
+}
+
+// ---------- 5. 合并现代词汇补充 ----------
 
 const modernVocabPath = join(dataDir, 'modern-vocab.json');
 try {
@@ -452,7 +468,7 @@ try {
   console.log('No modern-vocab.json found, skipping');
 }
 
-// ---------- 5. 输出 ----------
+// ---------- 6. 输出 ----------
 
 // 常用词列表（按字母排序的数组）
 const freqList = [...commonWords].sort();
@@ -481,20 +497,31 @@ writeFileSync(
   JSON.stringify(sortedLemma) + '\n'
 );
 
-// ---------- 6. 报告 ----------
+const sortedPhonetics = {};
+for (const key of Object.keys(phonetics).sort()) {
+  sortedPhonetics[key] = phonetics[key];
+}
+writeFileSync(
+  join(dataDir, 'word-phonetics.json'),
+  JSON.stringify(sortedPhonetics) + '\n'
+);
+
+// ---------- 7. 报告 ----------
 
 const freqJSON = JSON.stringify(freqList);
 const dictJSON = JSON.stringify(sortedDict);
 const lemmaJSON = JSON.stringify(sortedLemma);
+const phoneticJSON = JSON.stringify(sortedPhonetics);
 
 console.log('\n=== Build Report ===');
 console.log(`Skipped: ${skippedMultiWord} multi-word, ${skippedNoTrans} no-trans, ${skippedNonAscii} non-ASCII`);
 console.log(`Common words (freq <= ${COMMON_WORD_THRESHOLD}): ${freqList.length} → ${(freqJSON.length / 1024).toFixed(0)}KB`);
 console.log(`Dictionary entries: ${Object.keys(sortedDict).length} → ${(dictJSON.length / 1024).toFixed(0)}KB`);
 console.log(`Lemma mappings: ${Object.keys(sortedLemma).length} → ${(lemmaJSON.length / 1024).toFixed(0)}KB`);
-console.log(`Total data size: ${((freqJSON.length + dictJSON.length + lemmaJSON.length) / 1024).toFixed(0)}KB`);
+console.log(`Phonetics: ${Object.keys(sortedPhonetics).length} → ${(phoneticJSON.length / 1024).toFixed(0)}KB`);
+console.log(`Total data size: ${((freqJSON.length + dictJSON.length + lemmaJSON.length + phoneticJSON.length) / 1024).toFixed(0)}KB`);
 
-// ---------- 7. 验证测试词 ----------
+// ---------- 8. 验证测试词 ----------
 
 console.log('\n=== Test Words (Karpathy tweet) ===');
 const testWords = ['crappy', 'bolted', 'bolt', 'exotic', 'compaction', 'suspicion',

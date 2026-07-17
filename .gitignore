@@ -20,6 +20,7 @@ _local/
 bai-it-v*.zip
 bai-it-firefox-v*.zip
 bai-it-source.zip
+bai-it-v*/
 
 # Unrelated project
 frontend-slides-main/

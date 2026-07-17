@@ -150,6 +150,7 @@ export function migrateLLMConfig(raw: unknown): LLMMultiConfig {
 
 export type Message =
   | { type: "chunk"; sentences: string[]; source_url?: string }
+  | { type: "analyzeWord"; word: string; lemma: string; definition: string; sentence: string }
   | { type: "hasApiKey" }
   | { type: "getConfig" }
   | { type: "updateConfig"; config: Partial<BaitConfig> }
@@ -159,8 +160,16 @@ export type Message =
   | { type: "pauseTab"; tabId: number }
   | { type: "resumeTab"; tabId: number }
   | { type: "getTabState"; tabId: number; hostname: string }
+  | { type: "addToVocab"; word: string; definition: string; sentence: string; sourceUrl: string }
+  | { type: "markMastered"; word: string }
   | { type: "saveSentence"; text: string; source_url: string; source_hostname: string; manual: boolean; new_words: string[] }
   | { type: "analyzeSentences"; sentenceIds: string[] };
+
+export type WordExplanationFailureReason = "no_api_key" | "request_failed";
+
+export type WordAnalysisResponse =
+  | { ok: true; explanation: string }
+  | { ok: false; reason: WordExplanationFailureReason };
 
 export type BackgroundMessage =
   | { type: "activate" }

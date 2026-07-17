@@ -27,6 +27,7 @@ const server = createServer((_request, response) => {
       <body><main id="content">
         <p>This initial paragraph contains enough English words to verify that the extension scans ordinary local web pages without depending on an external website.</p>
         <p id="vocab-regression">One Aqara Forum member created a World Cup automation that: Detects live matches via a custom API. Uses AI to generate team-inspired lighting. Adjusts brightness before kickoff. Announces the start of each match automatically. A great example of event-driven smart home automation.</p>
+        <p id="tooltip-regression">Smart Lock U400: unique guest codes that expire at checkout, automatically.</p>
         <p id="assist-regression">Now that we merged ChatGPT and Codex, what should we merge next? What's the double or nothing move.</p>
       </main></body>
     </html>`);
@@ -66,6 +67,11 @@ try {
 
   console.log("\n[Content Script]");
   const contentPage = await browser.newPage();
+  const contentErrors = [];
+  contentPage.on("console", message => {
+    if (message.type() === "error") contentErrors.push(message.text());
+  });
+  contentPage.on("pageerror", error => contentErrors.push(error.message));
   await contentPage.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
   await contentPage.waitForSelector("#enlearn-styles", { timeout: 5_000 });
   assert(await contentPage.$(".enlearn-tooltip") !== null, "样式与 Tooltip 正常注入");
@@ -104,6 +110,121 @@ try {
     return tooltip && getComputedStyle(tooltip).display !== "none" && tooltip.textContent?.includes("人工智能");
   });
   assert(true, "标注词悬浮后显示中文释义");
+
+  const uniqueWord = await contentPage.$('.enlearn-word[data-word="unique"]');
+  await uniqueWord?.hover();
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return tooltip && getComputedStyle(tooltip).display !== "none" &&
+      tooltip.querySelector(".enlearn-tooltip-name")?.textContent === "unique";
+  });
+  const richTooltip = await contentPage.evaluate(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return {
+      word: tooltip?.querySelector(".enlearn-tooltip-name")?.textContent,
+      phonetic: tooltip?.querySelector(".enlearn-tooltip-phonetic")?.textContent,
+      definition: tooltip?.querySelector(".enlearn-tooltip-def")?.textContent,
+      audioLabel: tooltip?.querySelector(".enlearn-tooltip-audio")?.getAttribute("aria-label"),
+      statusLabel: tooltip?.querySelector(".enlearn-tooltip-status")?.getAttribute("aria-label"),
+      analyzeLabel: tooltip?.querySelector(".enlearn-tooltip-analyze")?.textContent,
+      addLabel: tooltip?.querySelector(".enlearn-pill-add")?.textContent,
+      knowLabel: tooltip?.querySelector(".enlearn-pill-know")?.textContent,
+    };
+  });
+  assert(richTooltip.word === "unique", "Tooltip 显示当前英文单词");
+  assert(Boolean(richTooltip.phonetic?.match(/^\/.+\/$/)), "Tooltip 显示离线音标");
+  assert(richTooltip.definition === "a. 独一无二的, 独特的, 稀罕的", "Tooltip 显示完整中文释义");
+  assert(richTooltip.audioLabel === "播放 unique 的发音", "Tooltip 提供发音按钮");
+  assert(richTooltip.statusLabel === "未掌握", "Tooltip 显示掌握状态");
+  assert(richTooltip.analyzeLabel?.includes("掰词"), "Tooltip 显示掰词按钮");
+  assert(richTooltip.addLabel === "+ 生词" && richTooltip.knowLabel === "掌握了", "Tooltip 显示收藏与掌握操作");
+
+  await contentPage.click(".enlearn-tooltip-analyze");
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return tooltip?.dataset.state === "fallback" &&
+      tooltip.querySelector(".enlearn-tooltip-explanation")?.textContent?.includes("当前未配置 AI");
+  });
+  assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
+    Boolean(tooltip.querySelector(".enlearn-tooltip-name") &&
+      tooltip.querySelector(".enlearn-tooltip-explanation") &&
+      tooltip.querySelector(".enlearn-tooltip-actions .enlearn-pill-add") &&
+      tooltip.querySelector(".enlearn-tooltip-actions .enlearn-pill-know"))),
+  "掰词会在同一浮窗展开离线降级讲解并保留底部操作");
+
+  await contentPage.click(".enlearn-tooltip-actions .enlearn-pill-add");
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return tooltip?.querySelector(".enlearn-tooltip-actions .enlearn-pill-active-add")?.textContent === "已加入" &&
+      tooltip.querySelector(".enlearn-tooltip-explanation")?.textContent?.includes("当前未配置 AI");
+  });
+  await controlPage.waitForFunction(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("openen-data");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction("vocab", "readonly");
+    const record = await new Promise((resolve, reject) => {
+      const request = transaction.objectStore("vocab").index("by_word").get("unique");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return record?.definition === "a. 独一无二的, 独特的, 稀罕的";
+  }, { timeout: 5_000 });
+  assert(true, "展开态 + 生词会保留讲解并保存词条与释义");
+  await contentPage.screenshot({ path: "/tmp/bai-it-word-explanation.png" });
+
+  const guestWord = await contentPage.$('.enlearn-word[data-word="guest"]');
+  await guestWord?.hover();
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return tooltip?.dataset.state === "collapsed" &&
+      tooltip.querySelector(".enlearn-tooltip-name")?.textContent === "guest" &&
+      !tooltip.querySelector(".enlearn-tooltip-explanation");
+  });
+  assert(true, "切换单词会丢弃旧讲解并恢复收起态");
+
+  await uniqueWord?.hover();
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "unique");
+  await contentPage.click(".enlearn-tooltip-analyze");
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback");
+  await contentPage.click(".enlearn-tooltip-analyze");
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
+    !document.querySelector(".enlearn-tooltip-explanation"));
+  assert(true, "再次点击掰词会收起讲解");
+
+  await contentPage.click(".enlearn-tooltip-def");
+  assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
+    Boolean(tooltip.querySelector(".enlearn-tooltip-name") &&
+      tooltip.querySelector(".enlearn-tooltip-phonetic") &&
+      tooltip.querySelector(".enlearn-tooltip-audio") &&
+      tooltip.querySelector(".enlearn-tooltip-status") &&
+      tooltip.querySelector(".enlearn-pill-add, .enlearn-pill-active-add") &&
+      tooltip.querySelector(".enlearn-pill-know"))),
+  "点击中文释义不会清空 Tooltip 其他内容");
+
+  await contentPage.click(".enlearn-tooltip-audio");
+  assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
+    getComputedStyle(tooltip).display !== "none" && tooltip.textContent?.includes("unique")),
+  "点击发音按钮不会关闭 Tooltip");
+
+  await contentPage.screenshot({ path: "/tmp/bai-it-tooltip-rich.png" });
+
+  await contentPage.click(".enlearn-pill-know");
+  await contentPage.waitForFunction(() =>
+    !document.querySelector('.enlearn-word[data-word="unique"]'));
+  const masteredUnique = await controlPage.evaluate(async () => {
+    const stored = await chrome.storage.local.get({ knownWords: [] });
+    return stored.knownWords.includes("unique");
+  });
+  assert(masteredUnique, "掌握了会持久化并移除当前页同词标注");
+  assert(contentErrors.length === 0, "Tooltip 交互期间页面控制台无错误");
 
   await contentPage.evaluate(() => {
     const paragraph = document.createElement("p");

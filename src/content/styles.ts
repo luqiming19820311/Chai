@@ -1,3 +1,5 @@
+import { WORD_TOOLTIP_STYLES } from "./word-tooltip-styles.ts";
+
 /**
  * 生成插件注入的 CSS
  * 设计原则：克制、优雅，不抢视觉焦点，但让结构一目了然
@@ -69,55 +71,7 @@ export const ENLEARN_STYLES = `
   border-bottom-color: #2563eb;
 }
 
-/* 全局浮窗 — position:fixed 挂在 body，永远不被容器裁剪 */
-.enlearn-tooltip {
-  position: fixed;
-  display: none;
-  background: #1a1a2e;
-  color: #e2e8f0;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: nowrap;
-  z-index: 2147483647;
-  pointer-events: auto;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  display: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.enlearn-tooltip-def {
-  display: inline;
-}
-
-.enlearn-tooltip-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  margin-left: 2px;
-  background: transparent;
-  border: 1.5px solid rgba(255,255,255,0.12);
-  border-radius: 50%;
-  color: rgba(255,255,255,0.25);
-  font-size: 11px;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-family: inherit;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.enlearn-tooltip-btn:hover {
-  background: rgba(34,197,94,0.15);
-  border-color: rgba(34,197,94,0.5);
-  color: #4ade80;
-}
+${WORD_TOOLTIP_STYLES}
 
 /* 手动触发按钮 — inline 显示，不会被 overflow:hidden 裁剪 */
 .enlearn-trigger {
@@ -223,17 +177,6 @@ body.enlearn-paused .enlearn-original-hidden { display: block !important; }
 
   .enlearn-word:hover {
     border-bottom-color: #60a5fa;
-  }
-
-  .enlearn-tooltip {
-    background: #0f0f1a;
-    color: #e2e8f0;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-  }
-
-  .enlearn-tooltip-btn {
-    border-color: rgba(255,255,255,0.1);
-    color: rgba(255,255,255,0.2);
   }
 
   .enlearn-trigger {

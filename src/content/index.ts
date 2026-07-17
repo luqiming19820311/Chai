@@ -19,12 +19,14 @@ import { DEFAULT_CONFIG } from "../shared/types.ts";
 import { createChunkedElement } from "./renderer.ts";
 import { ENLEARN_STYLES } from "./styles.ts";
 import { compactScanRoots } from "./scan-roots.ts";
+import { setupWordTooltip } from "./word-tooltip.ts";
 
 // ========== 词汇数据（构建时打包）==========
 
 import dictEntries from "../../data/dict-ecdict.json";
 import lemmaEntries from "../../data/lemma-map.json";
 import vocabularyLevels from "../../data/vocab-levels.json";
+import phoneticEntries from "../../data/word-phonetics.json";
 
 // ========== 状态 ==========
 
@@ -36,110 +38,6 @@ let mutationObserver: MutationObserver | null = null;
 let scanTimer: ReturnType<typeof setTimeout> | null = null;
 const pendingScanRoots = new Set<Element>();
 const knownWords = new Set<string>(); // 用户已掌握的词（从 storage 加载）
-
-// ========== 全局 Tooltip ==========
-
-let tooltipEl: HTMLElement | null = null;
-
-let tooltipHideTimer: ReturnType<typeof setTimeout> | null = null;
-let currentTooltipWord: string | null = null;
-
-function setupTooltip(): void {
-  if (tooltipEl) return;
-  tooltipEl = document.createElement("div");
-  tooltipEl.className = "enlearn-tooltip";
-  document.body.appendChild(tooltipEl);
-
-  // Keep tooltip visible when hovering the tooltip itself
-  tooltipEl.addEventListener("mouseenter", () => {
-    if (tooltipHideTimer) { clearTimeout(tooltipHideTimer); tooltipHideTimer = null; }
-  });
-  tooltipEl.addEventListener("mouseleave", () => {
-    scheduleHideTooltip();
-  });
-  tooltipEl.addEventListener("click", onTooltipClick);
-
-  document.addEventListener("mouseover", onWordHover);
-  document.addEventListener("mouseout", onWordLeave);
-  document.addEventListener("mouseover", onTriggerParentHover);
-  document.addEventListener("mouseout", onTriggerParentLeave);
-}
-
-function scheduleHideTooltip(): void {
-  if (tooltipHideTimer) clearTimeout(tooltipHideTimer);
-  tooltipHideTimer = setTimeout(() => {
-    if (tooltipEl) tooltipEl.style.display = "none";
-    currentTooltipWord = null;
-    tooltipHideTimer = null;
-  }, 150);
-}
-
-async function onTooltipClick(e: MouseEvent): Promise<void> {
-  const btn = (e.target as Element).closest?.(".enlearn-tooltip-btn");
-  if (!btn || !currentTooltipWord) return;
-
-  const word = currentTooltipWord;
-  knownWords.add(word);
-
-  // Save to storage
-  try {
-    await chrome.storage.local.set({ knownWords: [...knownWords] });
-  } catch { /* silent */ }
-
-  // Remove all annotations for this word on current page
-  document.querySelectorAll(`.enlearn-word`).forEach(el => {
-    if ((el as HTMLElement).dataset.word?.toLowerCase() === word) {
-      const text = document.createTextNode(el.textContent || "");
-      el.parentNode?.replaceChild(text, el);
-    }
-  });
-
-  // Hide tooltip
-  if (tooltipEl) tooltipEl.style.display = "none";
-  currentTooltipWord = null;
-}
-
-function onWordHover(e: MouseEvent): void {
-  const wordEl = (e.target as Element).closest?.(".enlearn-word") as HTMLElement | null;
-  if (!wordEl || !tooltipEl) return;
-
-  const def = wordEl.getAttribute("data-def");
-  if (!def) return;
-
-  // Cancel any pending hide
-  if (tooltipHideTimer) { clearTimeout(tooltipHideTimer); tooltipHideTimer = null; }
-
-  currentTooltipWord = (wordEl.dataset.word || wordEl.textContent || "").toLowerCase();
-  tooltipEl.innerHTML = `<span class="enlearn-tooltip-def">${escapeHtml(def)}</span><button class="enlearn-tooltip-btn" title="标记为已掌握">✓</button>`;
-  tooltipEl.style.display = "flex";
-
-  const wordRect = wordEl.getBoundingClientRect();
-  const tipRect = tooltipEl.getBoundingClientRect();
-
-  let left = wordRect.left + wordRect.width / 2 - tipRect.width / 2;
-  let top = wordRect.top - tipRect.height - 6;
-
-  if (left < 4) left = 4;
-  if (left + tipRect.width > window.innerWidth - 4) {
-    left = window.innerWidth - 4 - tipRect.width;
-  }
-  if (top < 4) {
-    top = wordRect.bottom + 6;
-  }
-
-  tooltipEl.style.left = `${left}px`;
-  tooltipEl.style.top = `${top}px`;
-}
-
-function onWordLeave(e: MouseEvent): void {
-  const word = (e.target as Element).closest?.(".enlearn-word");
-  if (!word || !tooltipEl) return;
-  scheduleHideTooltip();
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 function onTriggerParentHover(e: MouseEvent): void {
   const el = e.target as Element;
@@ -167,7 +65,13 @@ async function init(): Promise<void> {
   style.id = "enlearn-styles";
   document.head.appendChild(style);
 
-  setupTooltip();
+  setupWordTooltip({
+    knownWords,
+    phonetics: phoneticEntries as Record<string, string>,
+    lemmas: lemmaEntries as Record<string, string>,
+  });
+  document.addEventListener("mouseover", onTriggerParentHover);
+  document.addEventListener("mouseout", onTriggerParentLeave);
 
   // 加载词汇数据
   loadDictionary(dictEntries as Record<string, string>);

@@ -1,0 +1,87 @@
+import type { WordExplanationFailureReason } from "../shared/types.ts";
+
+export type WordTooltipMode = "collapsed" | "loading" | "expanded" | "fallback";
+
+export interface WordTooltipViewModel {
+  displayedWord: string;
+  phonetic: string;
+  definition: string;
+  audioUrl: string;
+  checkUrl: string;
+  added: boolean;
+  mode: WordTooltipMode;
+  explanation?: string;
+  fallbackReason?: WordExplanationFailureReason;
+}
+
+export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
+  const isExpanded = view.mode !== "collapsed";
+  const addClass = view.added ? "enlearn-pill-active-add" : "enlearn-pill-add";
+  const addLabel = view.added ? "已加入" : "+ 生词";
+  const actions = [
+    `<button class="enlearn-tooltip-pill ${addClass}" type="button">${addLabel}</button>`,
+    '<button class="enlearn-tooltip-pill enlearn-pill-know" type="button">掌握了</button>',
+  ].join("");
+  const mainActions = isExpanded ? "" : actions;
+  const analyzeLabel = isExpanded ? "收起 ▴" : "掰词 ▾";
+  const top = [
+    `<span class="enlearn-tooltip-name">${escapeHtml(view.displayedWord)}</span>`,
+    view.phonetic ? `<span class="enlearn-tooltip-phonetic">/${escapeHtml(view.phonetic)}/</span>` : "",
+    `<button class="enlearn-tooltip-audio" type="button" aria-label="播放 ${escapeHtml(view.displayedWord.toLowerCase())} 的发音"><img src="${escapeHtml(view.audioUrl)}" alt=""></button>`,
+    `<span class="enlearn-tooltip-def">${escapeHtml(view.definition)}</span>`,
+    `<button class="enlearn-tooltip-analyze" type="button" aria-expanded="${isExpanded}">${analyzeLabel}</button>`,
+    `<span class="enlearn-tooltip-status" role="status" aria-label="未掌握"><img src="${escapeHtml(view.checkUrl)}" alt=""></span>`,
+    mainActions,
+  ].join("");
+
+  if (!isExpanded) {
+    return `<div class="enlearn-tooltip-main">${top}</div>`;
+  }
+
+  return [
+    `<div class="enlearn-tooltip-main">${top}</div>`,
+    buildExplanation(view),
+    `<div class="enlearn-tooltip-actions">${actions}</div>`,
+  ].join("");
+}
+
+export function getWordExplanationCacheKey(word: string, sentence: string): string {
+  return `${word.trim().toLowerCase()}\u0000${sentence.trim()}`;
+}
+
+export function shouldApplyWordExplanation(
+  activeRequestId: number,
+  responseRequestId: number,
+  activeWord: string,
+  requestedWord: string,
+  activeTarget: HTMLElement | null,
+  requestedTarget: HTMLElement,
+): boolean {
+  return activeRequestId === responseRequestId
+    && activeWord === requestedWord
+    && activeTarget === requestedTarget;
+}
+
+function buildExplanation(view: WordTooltipViewModel): string {
+  if (view.mode === "loading") {
+    return '<div class="enlearn-tooltip-explanation enlearn-tooltip-loading" aria-live="polite">正在掰开这个词…</div>';
+  }
+
+  if (view.mode === "fallback") {
+    const prefix = view.fallbackReason === "no_api_key"
+      ? "当前未配置 AI，先看离线释义："
+      : "深度讲解暂时加载失败，先看离线释义：";
+    return `<div class="enlearn-tooltip-explanation enlearn-tooltip-fallback" aria-live="polite">${escapeHtml(prefix + view.definition)}</div>`;
+  }
+
+  return `<div class="enlearn-tooltip-explanation" aria-live="polite">${escapeHtml(view.explanation || "")}</div>`;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}

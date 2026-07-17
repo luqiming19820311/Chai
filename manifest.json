@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "掰it — 英文阅读助手",
   "description": "帮你拆解英文长句结构，标注生词，提升阅读效率",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "permissions": [
     "storage",
     "activeTab"
@@ -19,6 +19,12 @@
       "matches": ["*://*/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/volume-2.svg", "icons/check.svg"],
+      "matches": ["<all_urls>"]
     }
   ],
   "action": {

@@ -16,6 +16,7 @@ import { getCachedBatch, setCacheBatch } from "../shared/cache.ts";
 import { chunkSentences, analyzeSentenceFull } from "../shared/llm-adapter.ts";
 import { ChunkBatchQueue } from "./batch-queue.ts";
 import { resolveTabState } from "./tab-state.ts";
+import { handleWordAnalysis } from "./word-analysis-handler.ts";
 import {
   openDB as openDataDB,
   pendingSentenceDAO,
@@ -410,6 +411,43 @@ async function handleMessage(
 
     case "setGlobalEnabled":
       return setGlobalEnabled(message.enabled);
+
+    case "analyzeWord": {
+      const config = await getConfig();
+      return handleWordAnalysis({
+        word: message.word,
+        lemma: message.lemma,
+        definition: message.definition,
+        sentence: message.sentence,
+      }, config);
+    }
+
+    case "addToVocab": {
+      const db = await getDB();
+      await recordVocabEncounter(db, {
+        word: message.word,
+        definition: message.definition,
+        sentence: message.sentence,
+        sourceUrl: message.sourceUrl,
+      });
+      return { ok: true };
+    }
+
+    case "markMastered": {
+      const db = await getDB();
+      const word = message.word.trim().toLowerCase();
+      const existing = await vocabDAO.getByWord(db, word);
+      if (existing) {
+        await vocabDAO.markMastered(db, existing.id);
+      } else {
+        await vocabDAO.add(db, {
+          word,
+          status: "mastered",
+          mastered_at: Date.now(),
+        });
+      }
+      return { ok: true };
+    }
 
     case "saveSentence": {
       try {
