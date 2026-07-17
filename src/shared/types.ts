@@ -151,6 +151,7 @@ export function migrateLLMConfig(raw: unknown): LLMMultiConfig {
 export type Message =
   | { type: "chunk"; sentences: string[]; source_url?: string }
   | { type: "analyzeWord"; word: string; lemma: string; definition: string; sentence: string }
+  | { type: "analyzeSentenceStructure"; sentence: string }
   | { type: "hasApiKey" }
   | { type: "getConfig" }
   | { type: "updateConfig"; config: Partial<BaitConfig> }
@@ -170,6 +171,35 @@ export type WordExplanationFailureReason = "no_api_key" | "request_failed";
 export type WordAnalysisResponse =
   | { ok: true; explanation: string }
   | { ok: false; reason: WordExplanationFailureReason };
+
+export type SentenceComponentRole =
+  | "subject"
+  | "predicate"
+  | "object"
+  | "complement"
+  | "attribute"
+  | "adverbial"
+  | "clause"
+  | "other";
+
+export interface SentenceStructureComponent {
+  role: SentenceComponentRole;
+  label: string;
+  text: string;
+  meaning: string;
+}
+
+export interface SentenceStructureAnalysis {
+  structure: string;
+  components: SentenceStructureComponent[];
+  translation: string;
+}
+
+export type SentenceStructureFailureReason = "no_api_key" | "invalid_sentence" | "request_failed";
+
+export type SentenceStructureResponse =
+  | { ok: true; analysis: SentenceStructureAnalysis }
+  | { ok: false; reason: SentenceStructureFailureReason };
 
 export type BackgroundMessage =
   | { type: "activate" }

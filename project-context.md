@@ -1,8 +1,8 @@
 # 掰it（bai-it）项目上下文
 
 > 用途：在新会话中快速恢复项目背景、关键决策、完成状态和验证入口。
-> 发布版本：**V1.0.2 — 新增掰词功能**
-> Chrome Manifest 版本：`1.0.2`
+> 发布版本：**V1.0.3 — 新增句子分析功能、大模型拉取功能**
+> Chrome Manifest 版本：`1.0.3`
 
 ## 1. 项目定位
 
@@ -16,16 +16,17 @@
 
 ## 2. 当前发布状态
 
-- 发布版本：`V1.0.2`
-- 发布说明：`新增 掰词功能`
+- 发布版本：`V1.0.3`
+- 发布说明：`新增 句子分析功能、大模型拉取功能`
 - 当前分支：`main`
-- GitHub 仓库：`https://github.com/luqiming19820311/bai-it`
-- 单元测试：`264/264` 通过
+- 目标 GitHub 仓库：`https://github.com/luqiming19820311/bai-it-v1.0.3`
+- 上一版本仓库：`https://github.com/luqiming19820311/bai-it`
+- 单元测试：`302/302` 通过
 - TypeScript 类型检查：通过
 - 生产构建：通过
 - Chrome 浏览器验收：通过
-- Chrome / Edge 安装包：`bai-it-v1.0.2.zip`
-- Firefox 安装包：`bai-it-firefox-v1.0.2.zip`
+- Chrome / Edge 安装包：`bai-it-v1.0.3.zip`
+- Firefox 安装包：`bai-it-firefox-v1.0.3.zip`
 
 ## 3. 整体架构
 
@@ -37,7 +38,7 @@ Content Script（src/content）
   ├─ DOM 候选扫描与增量 MutationObserver
   ├─ scan-rules 本地拆句
   ├─ 离线词典、lemma 与分级词汇过滤
-  ├─ 分块、词汇标注、富 Tooltip、掰词讲解与手动触发
+  ├─ 分块、词汇标注、富 Tooltip、掰词与句型分析
   └─ chrome.runtime.sendMessage
           │
           ▼
@@ -45,7 +46,7 @@ Background Service Worker（src/background）
   ├─ 全局 / 站点 / 标签页状态协调
   ├─ 配置持久化与消息广播
   ├─ ChunkBatchQueue 合并 LLM 请求
-  ├─ 掰句与掰词两条独立 LLM 分析通道
+  ├─ 掰句、掰词、句型分析三条独立 LLM 通道
   ├─ LLM Provider 适配
   └─ IndexedDB 学习数据写入
           │
@@ -62,10 +63,57 @@ Popup（src/popup）
 
 Options（src/options，React）
   ├─ 总览、每日回味、难句集、设置
-  └─ Provider、模型与 API Key 管理
+  └─ Provider、动态模型目录与 API Key 管理
 ```
 
-## 4. V1.0.2 关键产品决策
+核心调用链：
+
+```text
+网页选区 / 当前上下文句
+  → sentence-selection 规范化与合法性检查
+  → sentence-structure-action 管理缓存、模式和过期响应
+  → chrome.runtime: analyzeSentenceStructure
+  → Background sentence-structure-handler
+  → 当前 Provider LLM
+  → 严格 JSON 解析、角色归一化
+  → Tooltip 安全渲染结构摘要、成分释义与整句翻译
+
+设置页“测试连接”
+  → provider-models 请求官方 /models 接口
+  → Provider 专属文本模型过滤
+  → 保留仍可用的当前模型，否则选择第一个可用模型
+  → 使用选定模型执行真实句子请求
+  → 保存模型并显示连接结果
+```
+
+## 4. V1.0.3 关键产品决策
+
+### 句型分析
+
+- “句型分析”位于现有单词 Tooltip 顶部，与“掰词”互斥展开，不创建独立页面。
+- 有有效英文选区时优先分析选区；无选区时回退当前单词所在完整句。
+- 社交网站选区可能混入用户名、时间和多句文本，先定位当前词所在的有效英文句。
+- 返回结构固定为 `structure`、`components[]`、`translation`；成分角色使用稳定枚举，不强制补齐不存在的语法成分。
+- 每项成分同时展示中文标签、英文原片段和本句中的中文意思。
+- 成功结果按规范化句子做当前页面缓存；切换目标后丢弃旧请求响应。
+- 所有 LLM 内容按文本安全渲染并转义；无 Key、非法句子和请求失败使用稳定错误提示。
+- 本期只做即时分析，不写入难句集，不修改 IndexedDB schema。
+
+### 动态大模型目录
+
+- Gemini、ChatGPT、DeepSeek、Qwen、Kimi 均在“测试连接”时调用各自官方模型目录接口，不依赖静态列表判断最新模型。
+- Gemini 依据 `supportedGenerationMethods` 只保留支持 `generateContent` 的模型。
+- OpenAI-compatible Provider 按供应商品牌过滤，并排除图片、语音、Embedding、Realtime、Moderation 等专用模型。
+- 当前模型仍在返回列表中则保留；已下线时自动选择 Provider 返回的第一个可用文本模型并持久化。
+- 模型目录成功后再用选定模型执行真实句子请求，连接成功同时证明目录和生成链路可用。
+- 上游错误正文不进入页面和日志；401/403、429、网络错误和无可用模型均转换为明确中文提示。
+- API Key 继续只存 `chrome.storage.local`，不会写入同步区或仓库。
+
+### Tooltip 稳定性
+
+- Tooltip 展开后高度变化会触发上下翻转；不能再用瞬时 `mouseleave` 关闭展开态，否则会闪烁消失。
+- 仅收起态且没有句型面板时允许延迟自动隐藏；加载、展开、降级和句型面板状态保持稳定。
+- 展开态通过“收起”、切换单词或点击外部关闭。
 
 ### 掰词讲解
 
@@ -133,8 +181,8 @@ Options（src/options，React）
 - `chrome.storage.sync` 只保存非敏感偏好。
 - API Key 存放在 `chrome.storage.local.llmApiKeys`。
 - 旧同步区 API Key 首次读取时迁移到本地，并从同步数据删除。
-- IndexedDB schema 未因 V1.0.2 掰词功能而修改。
-- API Key 只在 Background Service Worker 内读取，Content Script 只接收讲解或标准化失败原因。
+- IndexedDB schema 未因掰词或 V1.0.3 句型分析功能而修改。
+- Background 在分析请求中读取 API Key；Options 仅在用户测试连接和刷新模型目录时使用当前 Key；Content Script 永远不读取 Key。
 
 ## 5. 已完成部分
 
@@ -156,6 +204,8 @@ Options（src/options，React）
 - 已实现富 Tooltip：单词、离线音标、发音、中文释义、掌握状态、生词和掌握操作。
 - 已实现掰词的收起、加载、展开、离线降级、页面内缓存与异步竞态保护。
 - 已验证展开态添加生词不会清空讲解，掌握后会移除当前页面全部同词标注。
+- 已实现句型分析按钮、选区优先与当前句回退、社交文本提取、加载/成功/失败视图和页面缓存。
+- 已实现“掰词 / 句型分析”互斥切换，并修复展开重新定位导致的 Tooltip 闪烁消失。
 
 ### 词汇系统
 
@@ -173,6 +223,14 @@ Options（src/options，React）
 - 保留现有 LLM、学习记录、已掌握词和 IndexedDB 数据闭环。
 - 已新增独立掰词分析处理器，并把无 Key、成功和请求失败统一为稳定响应类型。
 - 已新增 Tooltip 中直接添加生词和标记掌握的 Background 消息处理。
+- 已新增独立句型分析处理器与稳定 `SentenceStructureResponse`。
+- 未修改公共数据库结构，句型分析结果不自动写入难句集。
+
+### Options 与 Provider
+
+- 已实现五家 Provider 官方模型目录拉取、文本模型筛选、去重和安全错误映射。
+- 已实现旧模型不可用时自动切换、模型数量提示和真实调用验证。
+- 动态模型列表只反映当前 API Key 实际有权限使用的模型。
 
 ## 6. 重要文件修改记录
 
@@ -183,14 +241,21 @@ Options（src/options，React）
 - `src/popup/index.ts`：Popup 初始化、全局/站点/页面开关和配置更新。
 - `src/popup/model.ts`：三档拆句映射、显示模式和 8 档词汇选项。
 - `src/shared/types.ts`：新增掰词、添加生词、标记掌握消息及 `WordAnalysisResponse` 类型。
+- `src/options/tabs/Settings.tsx`：连接时刷新模型目录、自动选择可用模型并完成真实调用验证。
+- `src/shared/provider-models.ts`：五家 Provider 模型列表 URL、响应解析、文本模型过滤和错误归一化。
 
 ### 词汇与 Content Script
 
 - `src/shared/vocab.ts`：分级过滤、短词/缩写、连字符、lemma 和离线释义查询。
 - `src/content/index.ts`：配置变化重扫、全局状态同步、不拆句时的词汇专用克隆。
 - `src/content/word-tooltip.ts`：Tooltip 状态控制、语境提取、缓存、竞态保护、发音、生词和掌握交互。
-- `src/content/word-tooltip-view.ts`：收起、加载、成功和降级视图的安全 HTML 生成。
+- `src/content/word-tooltip-view.ts`：收起、加载、成功和降级视图，以及展开态隐藏策略。
 - `src/content/word-tooltip-styles.ts`：富 Tooltip 与展开讲解卡片样式。
+- `src/content/sentence-selection.ts`：英文选区规范化、完整句提取和合法性判断。
+- `src/content/sentence-structure-action.ts`：句型分析模式、缓存、消息请求和过期响应管理。
+- `src/content/sentence-structure-view.ts`：句子结构、语法成分与翻译的安全视图生成。
+- `src/shared/sentence-structure-analysis.ts`：句型分析 Prompt、严格 JSON schema 与 Provider 响应解析。
+- `src/background/sentence-structure-handler.ts`：配置解析、无 Key 与失败结果标准化。
 - `src/shared/word-analysis.ts`：掰词 Prompt、Gemini/OpenAI-compatible 请求和响应解析。
 - `src/background/word-analysis-handler.ts`：API Key 检查、Provider 解析和标准化结果。
 - `scripts/build-dict-from-ecdict.mjs`：保留基础/高频/缩写释义并清理歧义词形。
@@ -214,6 +279,11 @@ Options（src/options，React）
 - `src/__tests__/word-analysis.test.ts`：掰词 Prompt、两类 Provider 响应、空响应和错误解析测试。
 - `src/__tests__/word-analysis-handler.test.ts`：无 Key、成功和标准失败响应测试。
 - `src/__tests__/word-tooltip-view.test.ts`：Tooltip 四状态、HTML 转义、缓存键和竞态判断测试。
+- `src/__tests__/sentence-selection.test.ts`：选区优先、当前句回退、社交文本和非法句子测试。
+- `src/__tests__/sentence-structure-analysis.test.ts`：Prompt、JSON fence、角色归一化和非法响应测试。
+- `src/__tests__/sentence-structure-handler.test.ts`：句型分析无 Key、成功和供应商异常测试。
+- `src/__tests__/sentence-structure-view.test.ts`：结构视图、错误态和 HTML 转义测试。
+- `src/__tests__/provider-models.test.ts`：五家目录 URL、模型过滤、去重、选择和错误安全测试。
 - `design-qa.md`：富 Tooltip 的浏览器视觉质检记录。
 
 ## 7. 验证基线
@@ -228,7 +298,7 @@ npm run test:acceptance
 当前基线：
 
 - `npm run typecheck`：通过
-- `npm test`：16 个测试文件、264 项测试全部通过
+- `npm test`：21 个测试文件、302 项测试全部通过
 - `npm run build`：通过
 - `npm run test:acceptance`：真实 Chrome 验收通过
 
@@ -243,6 +313,9 @@ npm run test:acceptance
 - 展开态添加生词、掌握移除同词标注、发音与控制台无错误；
 - Popup 8 档菜单和 Options 页面；
 - API Key 不进入同步存储。
+- 选区句型分析、无选区回退、社交文本提取与两种分析模式互斥；
+- Tooltip 展开重新定位后保持稳定，不闪烁消失；
+- DeepSeek 官方目录响应模拟、动态模型下拉与旧模型自动切换。
 
 ## 8. 构建与发布
 
@@ -253,14 +326,14 @@ npm run release
 
 `npm run release` 会执行类型检查、单元测试、构建并生成：
 
-- `bai-it-v1.0.2.zip`：Chrome / Edge
-- `bai-it-firefox-v1.0.2.zip`：Firefox
+- `bai-it-v1.0.3.zip`：Chrome / Edge
+- `bai-it-firefox-v1.0.3.zip`：Firefox
 
 GitHub Release：
 
-- Tag：`v1.0.2`
-- Title：`V1.0.2 新增掰词功能`
-- Notes：`新增 掰词功能`
+- Tag：`v1.0.3`
+- Title：`V1.0.3 新增句子分析功能、大模型拉取功能`
+- Notes：`新增 句子分析功能、大模型拉取功能`
 
 ## 9. 新会话启动顺序
 

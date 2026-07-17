@@ -1,6 +1,7 @@
 import {
   buildWordTooltipMarkup,
   getWordExplanationCacheKey,
+  shouldScheduleTooltipHide,
   shouldApplyWordExplanation,
   type WordTooltipMode,
 } from "./word-tooltip-view.ts";
@@ -8,6 +9,8 @@ import type {
   WordAnalysisResponse,
   WordExplanationFailureReason,
 } from "../shared/types.ts";
+import { createSentenceStructureAction } from "./sentence-structure-action.ts";
+import type { SentenceStructurePanelView } from "./sentence-structure-view.ts";
 
 interface WordTooltipOptions {
   knownWords: Set<string>;
@@ -33,6 +36,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
   let currentPhonetic = "";
   let currentTarget: HTMLElement | null = null;
   let mode: WordTooltipMode = "collapsed";
+  let sentencePanel: SentenceStructurePanelView | undefined;
   let requestId = 0;
 
   const cancelHide = (): void => {
@@ -48,10 +52,13 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     currentWord = "";
     currentTarget = null;
     mode = "collapsed";
+    sentencePanel = undefined;
+    sentenceAction.resetPanel();
   };
 
   const scheduleHide = (): void => {
     cancelHide();
+    if (!shouldScheduleTooltipHide(mode, Boolean(sentencePanel))) return;
     hideTimer = setTimeout(() => {
       hideTooltip();
       hideTimer = null;
@@ -81,8 +88,11 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
   ): void => {
     if (!currentTarget) return;
     mode = nextMode;
-    tooltip.dataset.state = nextMode;
-    tooltip.classList.toggle("enlearn-tooltip-expanded", nextMode !== "collapsed");
+    tooltip.dataset.state = sentencePanel?.mode ?? nextMode;
+    tooltip.classList.toggle(
+      "enlearn-tooltip-expanded",
+      nextMode !== "collapsed" || Boolean(sentencePanel),
+    );
     tooltip.innerHTML = buildWordTooltipMarkup({
       displayedWord,
       phonetic: currentPhonetic,
@@ -93,10 +103,22 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
       mode: nextMode,
       explanation,
       fallbackReason,
+      sentencePanel,
     });
     tooltip.style.display = "block";
     positionTooltip(currentTarget);
   };
+
+  const sentenceAction = createSentenceStructureAction({
+    getTarget: () => currentTarget,
+    getContextSentence: () => currentSentence,
+    getCurrentWord: () => currentWord,
+    renderPanel: panel => {
+      sentencePanel = panel;
+      mode = "collapsed";
+      render("collapsed");
+    },
+  });
 
   const playPronunciation = (): void => {
     if (!currentWord || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
@@ -143,6 +165,10 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
 
   const toggleExplanation = async (): Promise<void> => {
     if (!currentTarget || !currentWord) return;
+    if (sentencePanel) {
+      sentenceAction.resetPanel();
+      sentencePanel = undefined;
+    }
     if (mode !== "collapsed") {
       requestId += 1;
       render("collapsed");
@@ -193,17 +219,33 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
 
   tooltip.addEventListener("mouseenter", cancelHide);
   tooltip.addEventListener("mouseleave", scheduleHide);
+  tooltip.addEventListener("mousedown", event => {
+    if ((event.target as Element).closest("button")) event.preventDefault();
+  });
   tooltip.addEventListener("click", event => {
     const target = event.target as Element;
     if (target.closest(".enlearn-tooltip-audio")) {
       playPronunciation();
     } else if (target.closest(".enlearn-tooltip-analyze")) {
       void toggleExplanation();
+    } else if (target.closest(".enlearn-tooltip-sentence-analyze")) {
+      requestId += 1;
+      void sentenceAction.toggle();
     } else if (target.closest(".enlearn-pill-add")) {
       addToVocabulary();
     } else if (target.closest(".enlearn-pill-know")) {
       void markMastered();
     }
+  });
+
+  document.addEventListener("selectionchange", () => {
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) sentenceAction.rememberSelection(selection.toString());
+  });
+  document.addEventListener("pointerdown", event => {
+    if (tooltip.contains(event.target as Node)) return;
+    sentenceAction.clearSelection();
+    if (!shouldScheduleTooltipHide(mode, Boolean(sentencePanel))) hideTooltip();
   });
 
   document.addEventListener("mouseover", event => {
@@ -217,6 +259,8 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     if (!tooltip.isConnected) document.body.appendChild(tooltip);
 
     requestId += 1;
+    sentenceAction.resetPanel();
+    sentencePanel = undefined;
     displayedWord = wordElement.dataset.word || wordElement.textContent || "";
     currentWord = displayedWord.trim().toLowerCase();
     currentLemma = options.lemmas[currentWord] || currentWord;

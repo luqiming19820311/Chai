@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildWordTooltipMarkup,
   getWordExplanationCacheKey,
+  shouldScheduleTooltipHide,
   shouldApplyWordExplanation,
 } from "../content/word-tooltip-view.ts";
 
@@ -19,9 +20,24 @@ describe("buildWordTooltipMarkup", () => {
     const html = buildWordTooltipMarkup({ ...baseView, mode: "collapsed" });
 
     expect(html).toContain("掰词");
+    expect(html).toContain("句型分析");
+    expect(html.indexOf("掰词")).toBeLessThan(html.indexOf("句型分析"));
     expect(html).toContain("+ 生词");
     expect(html).toContain("掌握了");
     expect(html).not.toContain("enlearn-tooltip-explanation");
+  });
+
+  it("句型面板展开时保留顶部信息并把操作按钮放到底部", () => {
+    const html = buildWordTooltipMarkup({
+      ...baseView,
+      mode: "collapsed",
+      sentencePanel: { mode: "loading", sentence: "A selected English sentence works." },
+    });
+
+    expect(html).toContain("constellation");
+    expect(html).toContain("正在分析句子结构");
+    expect(html.indexOf("enlearn-sentence-structure-panel"))
+      .toBeLessThan(html.indexOf("enlearn-tooltip-actions"));
   });
 
   it("加载态保留顶部信息并显示加载提示", () => {
@@ -55,6 +71,14 @@ describe("buildWordTooltipMarkup", () => {
 });
 
 describe("word tooltip request helpers", () => {
+  it("仅收起态允许 hover 离开自动隐藏", () => {
+    expect(shouldScheduleTooltipHide("collapsed", false)).toBe(true);
+    expect(shouldScheduleTooltipHide("loading", false)).toBe(false);
+    expect(shouldScheduleTooltipHide("expanded", false)).toBe(false);
+    expect(shouldScheduleTooltipHide("fallback", false)).toBe(false);
+    expect(shouldScheduleTooltipHide("collapsed", true)).toBe(false);
+  });
+
   it("缓存键同时包含标准化单词和当前句子", () => {
     expect(getWordExplanationCacheKey(" Constellation ", "  A constellation.  "))
       .toBe("constellation\u0000A constellation.");

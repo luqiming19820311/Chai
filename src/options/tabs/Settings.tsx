@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import type { ProviderKey, LLMMultiConfig } from "../../shared/types.ts";
 import { DEFAULT_PROVIDERS, PROVIDER_META, resolveLLMConfig } from "../../shared/types.ts";
 import { chunkSentences } from "../../shared/llm-adapter.ts";
+import { fetchProviderModels, selectAvailableModel } from "../../shared/provider-models.ts";
 import { GlassCard } from "../components/GlassCard.tsx";
 import { PROVIDER_INFO } from "../constants.ts";
 import { selectActiveProvider } from "../logic.ts";
@@ -22,6 +23,16 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
     gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
   });
   const [verifyError, setVerifyError] = useState<string>("");
+  const [availableModels, setAvailableModels] = useState<Record<ProviderKey, string[]>>(() => ({
+    gemini: [...PROVIDER_INFO.gemini.models],
+    chatgpt: [...PROVIDER_INFO.chatgpt.models],
+    deepseek: [...PROVIDER_INFO.deepseek.models],
+    qwen: [...PROVIDER_INFO.qwen.models],
+    kimi: [...PROVIDER_INFO.kimi.models],
+  }));
+  const [modelCatalogStatus, setModelCatalogStatus] = useState<Record<ProviderKey, "idle" | "loading" | "ready">>({
+    gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
+  });
 
   // Sync activeProvider from config once loaded
   useEffect(() => {
@@ -58,13 +69,24 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
     }
 
     setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "checking" }));
+    setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "loading" }));
     setVerifyError("");
 
     try {
-      // 端到端验证：用真实句子走完整 chunkSentences 链路
+      const models = await fetchProviderModels(activeProvider, pc.apiKey);
+      const selectedModel = selectAvailableModel(pc.model, models);
+      const providers = {
+        ...config.llm.providers,
+        [activeProvider]: { ...pc, model: selectedModel },
+      };
+      setAvailableModels((prev) => ({ ...prev, [activeProvider]: models }));
+      setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "ready" }));
+      if (selectedModel !== pc.model) await updateLLM({ providers });
+
+      // 端到端验证：使用目录确认过的模型走完整 chunkSentences 链路
       const llmConfig = resolveLLMConfig({
         activeProvider,
-        providers: config.llm.providers,
+        providers,
       });
       const results = await chunkSentences([TEST_SENTENCE], llmConfig);
 
@@ -74,6 +96,7 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
 
       setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "ok" }));
     } catch (err) {
+      setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "idle" }));
       setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "error" }));
       const msg = err instanceof Error ? err.message : "连接失败";
       // 友好化常见错误
@@ -85,13 +108,15 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
         setVerifyError(msg);
       }
     }
-  }, [activeProvider, config.llm.providers]);
+  }, [activeProvider, config.llm.providers, updateLLM]);
 
   if (loading) return null;
 
   const currentProviderConfig = config.llm.providers[activeProvider] ?? DEFAULT_PROVIDERS[activeProvider];
   const providerInfo = PROVIDER_INFO[activeProvider];
   const status = verifyStatus[activeProvider];
+  const models = availableModels[activeProvider];
+  const catalogStatus = modelCatalogStatus[activeProvider];
 
   return (
     <div className="settings-section rv">
@@ -148,12 +173,18 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
             onChange={(e) => handleModelChange(e.target.value)}
             style={{ minWidth: 180 }}
           >
-            {providerInfo.models.map((m) => (
+            {models.map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
           </select>
         </div>
-        <div className="settings-model-info">{providerInfo.hint}</div>
+        <div className="settings-model-info">
+          {catalogStatus === "loading"
+            ? "正在从官方接口拉取最新模型..."
+            : catalogStatus === "ready"
+              ? `已更新 ${models.length} 个可用文本模型。`
+              : providerInfo.hint}
+        </div>
       </GlassCard>
     </div>
   );

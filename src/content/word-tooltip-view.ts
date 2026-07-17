@@ -1,4 +1,8 @@
 import type { WordExplanationFailureReason } from "../shared/types.ts";
+import {
+  buildSentenceStructureMarkup,
+  type SentenceStructurePanelView,
+} from "./sentence-structure-view.ts";
 
 export type WordTooltipMode = "collapsed" | "loading" | "expanded" | "fallback";
 
@@ -12,10 +16,11 @@ export interface WordTooltipViewModel {
   mode: WordTooltipMode;
   explanation?: string;
   fallbackReason?: WordExplanationFailureReason;
+  sentencePanel?: SentenceStructurePanelView;
 }
 
 export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
-  const isExpanded = view.mode !== "collapsed";
+  const isExpanded = view.mode !== "collapsed" || Boolean(view.sentencePanel);
   const addClass = view.added ? "enlearn-pill-active-add" : "enlearn-pill-add";
   const addLabel = view.added ? "已加入" : "+ 生词";
   const actions = [
@@ -23,13 +28,15 @@ export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
     '<button class="enlearn-tooltip-pill enlearn-pill-know" type="button">掌握了</button>',
   ].join("");
   const mainActions = isExpanded ? "" : actions;
-  const analyzeLabel = isExpanded ? "收起 ▴" : "掰词 ▾";
+  const analyzeLabel = view.mode !== "collapsed" ? "收起 ▴" : "掰词 ▾";
+  const sentenceLabel = view.sentencePanel ? "收起 ▴" : "句型分析";
   const top = [
     `<span class="enlearn-tooltip-name">${escapeHtml(view.displayedWord)}</span>`,
     view.phonetic ? `<span class="enlearn-tooltip-phonetic">/${escapeHtml(view.phonetic)}/</span>` : "",
     `<button class="enlearn-tooltip-audio" type="button" aria-label="播放 ${escapeHtml(view.displayedWord.toLowerCase())} 的发音"><img src="${escapeHtml(view.audioUrl)}" alt=""></button>`,
     `<span class="enlearn-tooltip-def">${escapeHtml(view.definition)}</span>`,
-    `<button class="enlearn-tooltip-analyze" type="button" aria-expanded="${isExpanded}">${analyzeLabel}</button>`,
+    `<button class="enlearn-tooltip-analyze" type="button" aria-expanded="${view.mode !== "collapsed"}">${analyzeLabel}</button>`,
+    `<button class="enlearn-tooltip-sentence-analyze" type="button" aria-expanded="${Boolean(view.sentencePanel)}">${sentenceLabel}</button>`,
     `<span class="enlearn-tooltip-status" role="status" aria-label="未掌握"><img src="${escapeHtml(view.checkUrl)}" alt=""></span>`,
     mainActions,
   ].join("");
@@ -40,13 +47,20 @@ export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
 
   return [
     `<div class="enlearn-tooltip-main">${top}</div>`,
-    buildExplanation(view),
+    view.sentencePanel ? buildSentenceStructureMarkup(view.sentencePanel) : buildExplanation(view),
     `<div class="enlearn-tooltip-actions">${actions}</div>`,
   ].join("");
 }
 
 export function getWordExplanationCacheKey(word: string, sentence: string): string {
   return `${word.trim().toLowerCase()}\u0000${sentence.trim()}`;
+}
+
+export function shouldScheduleTooltipHide(
+  mode: WordTooltipMode,
+  hasSentencePanel: boolean,
+): boolean {
+  return mode === "collapsed" && !hasSentencePanel;
 }
 
 export function shouldApplyWordExplanation(

@@ -17,6 +17,7 @@ import { chunkSentences, analyzeSentenceFull } from "../shared/llm-adapter.ts";
 import { ChunkBatchQueue } from "./batch-queue.ts";
 import { resolveTabState } from "./tab-state.ts";
 import { handleWordAnalysis } from "./word-analysis-handler.ts";
+import { handleSentenceStructureAnalysis } from "./sentence-structure-handler.ts";
 import {
   openDB as openDataDB,
   pendingSentenceDAO,
@@ -420,6 +421,11 @@ async function handleMessage(
         definition: message.definition,
         sentence: message.sentence,
       }, config);
+    }
+
+    case "analyzeSentenceStructure": {
+      const config = await getConfig();
+      return handleSentenceStructureAnalysis(message.sentence, config);
     }
 
     case "addToVocab": {

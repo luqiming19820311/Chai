@@ -24,6 +24,10 @@
 
 遇到自动没拆的句子，觉得看不懂？点一下旁边的按钮，手动"掰"一下。
 
+### 句型分析
+
+选中一句英文后点击 Tooltip 中的“句型分析”，可以查看主谓宾等句子结构、各语法成分在当前语境中的中文意思，以及整句翻译。没有选区时会自动分析当前单词所在句子。
+
 ### LLM 深度分析（可选）
 
 配上一个 LLM API key（Gemini、OpenAI、DeepSeek 等都行），手动掰句就升级成 AI 深度分析：告诉你这句话是什么句式、为什么难读、怎么学会用类似的句式写作。
@@ -45,7 +49,7 @@
 
 ### 从 GitHub Release 安装
 
-1. 到 [Releases](https://github.com/CapeAga/bai-it/releases) 页面下载最新的 `bai-it-vX.X.X.zip`
+1. 到 [Releases](https://github.com/luqiming19820311/bai-it-v1.0.3/releases) 页面下载最新的 `bai-it-vX.X.X.zip`
 2. **解压** zip 文件到一个文件夹
 3. 打开 Chrome，进入 `chrome://extensions/`
 4. 打开右上角「开发者模式」
@@ -69,16 +73,17 @@
 2. **调整力度** — 点插件图标，用滑杆控制拆多拆少
 3. **手动掰句** — 对看不懂的句子点触发按钮
 4. **配 API key（可选）** — 点插件图标 → 更多设置 → 设置 Tab，选一个 LLM 提供商，填入 API key，解锁深度分析
+5. **更新模型列表** — 点击“测试连接”，插件会从当前提供商官方接口拉取该 Key 实际可用的文本模型
 
 支持的 LLM 提供商：
 
-| 提供商 | 默认模型 | 备注 |
+| 提供商 | 模型来源 | 备注 |
 |--------|---------|------|
-| Google Gemini | gemini-3.1-flash-lite | 最新最快，有免费额度，推荐新手用 |
-| ChatGPT | gpt-4.1-mini | 结构化输出稳定 |
-| DeepSeek | deepseek-chat | 中文输出最自然，价格便宜 |
-| Qwen（通义） | qwen3-flash | 速度快价格低 |
-| Kimi | kimi-k2.5 | 当前主力模型 |
+| Google Gemini | Gemini Models API | 仅展示支持 `generateContent` 的模型 |
+| ChatGPT | OpenAI Models API | 自动过滤语音、图片、Embedding 等专用模型 |
+| DeepSeek | DeepSeek Models API | 自动获取当前 Key 可用模型 |
+| Qwen（通义） | DashScope 兼容接口 | 仅展示 Qwen 文本模型 |
+| Kimi | Moonshot 兼容接口 | 仅展示 Kimi / Moonshot 文本模型 |
 
 ## 隐私
 
