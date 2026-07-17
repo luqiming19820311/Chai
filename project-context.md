@@ -19,7 +19,9 @@
 - 发布版本：`V1.0.3`
 - 发布说明：`新增 句子分析功能、大模型拉取功能`
 - 当前分支：`main`
-- 目标 GitHub 仓库：`https://github.com/luqiming19820311/bai-it-v1.0.3`
+- GitHub 仓库：`https://github.com/luqiming19820311/bai-it-v1.0.3`（Private）
+- GitHub Release：`https://github.com/luqiming19820311/bai-it-v1.0.3/releases/tag/v1.0.3`
+- V1.0.3 功能提交：`154007f9a2a127d5a0ababda833615551bbae513`
 - 上一版本仓库：`https://github.com/luqiming19820311/bai-it`
 - 单元测试：`302/302` 通过
 - TypeScript 类型检查：通过
