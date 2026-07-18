@@ -25,10 +25,13 @@ npm run build
 npm run test:acceptance
 ```
 
-V1.0.4 计划发布位置：
+V1.0.4 当前发布状态：
 
+- 状态：已发布；
 - GitHub 私有仓库：`https://github.com/luqiming19820311/bai-it-v1.0.4`
 - Release：`https://github.com/luqiming19820311/bai-it-v1.0.4/releases/tag/v1.0.4`
+- 功能提交：`2dc85ca`（`feat: V1.0.4 更新外观与词汇管理体验`）
+- Tag：`v1.0.4`，指向功能提交 `2dc85ca`；
 - Chrome / Edge：`bai-it-v1.0.4.zip`
 - Firefox：`bai-it-firefox-v1.0.4.zip`
 - Firefox 源码：`bai-it-source-v1.0.4.zip`
@@ -241,7 +244,7 @@ unzip -t bai-it-firefox-v1.0.4.zip
 unzip -t bai-it-source-v1.0.4.zip
 ```
 
-V1.0.4 发布验收目标：
+V1.0.4 发布验收结果：
 
 - TypeScript 类型检查通过；
 - 26 个测试文件、325 项单元测试通过；
@@ -250,8 +253,8 @@ V1.0.4 发布验收目标：
 
 ## 9. Git 与发布策略
 
-- 当前开发分支：`main`。
-- V1.0.3 远程保留为 `legacy-v1.0.3`，V1.0.4 新私有仓库使用 `origin`。
+- 当前开发分支：`main`，跟踪新仓库的 `origin/main`。
+- V1.0.0 远程保留为 `legacy`，V1.0.3 远程保留为 `legacy-v1.0.3`，V1.0.4 新私有仓库使用 `origin`。
 - 版本在 `manifest.json`、tag、Release 标题、发布附件和本文件中保持一致。
 - 功能提交建议：`feat: V1.0.4 更新外观与词汇管理体验`。
 - 文档状态回填建议：`docs: 更新 V1.0.4 发布上下文`。
