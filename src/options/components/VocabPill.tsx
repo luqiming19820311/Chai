@@ -1,14 +1,34 @@
 interface VocabPillProps {
   word: string;
+  phonetic?: string;
+  showPhonetic?: boolean;
   definition: string;
   mastered?: boolean;
   onToggleMastered?: () => void;
+  selected?: boolean;
+  onSelect?: () => void;
 }
 
-export function VocabPill({ word, definition, mastered, onToggleMastered }: VocabPillProps) {
+export function VocabPill({ word, phonetic, showPhonetic = false, definition, mastered, onToggleMastered, selected = false, onSelect }: VocabPillProps) {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onSelect || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    onSelect();
+  };
+
   return (
-    <div className="sent-vocab-pill">
+    <div
+      className={`sent-vocab-pill${onSelect ? " dashboard-vocab-selectable" : ""}${selected ? " selected" : ""}`}
+      role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      aria-pressed={onSelect ? selected : undefined}
+      onClick={onSelect}
+      onKeyDown={handleKeyDown}
+    >
       <span className="sent-vocab-word">{word}</span>
+      {showPhonetic && (
+        <span className="sent-vocab-phonetic">{phonetic ? `/${phonetic}/` : "暂无音标"}</span>
+      )}
       <span className="sent-vocab-def">{definition}</span>
       {onToggleMastered && (
         <button className="sent-vocab-check" onClick={(e) => { e.stopPropagation(); onToggleMastered(); }} type="button">

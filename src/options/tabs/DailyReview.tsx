@@ -1,110 +1,120 @@
 import { useState } from "react";
-import { GlassCard } from "../components/GlassCard.tsx";
-import { ChunkLines } from "../components/ChunkLines.tsx";
-import { BreakPointSentence } from "../components/BreakPointSentence.tsx";
-import { EmptyState } from "../components/EmptyState.tsx";
+import type { VocabRecord } from "../../shared/types.ts";
 import { useReviewData } from "../hooks/useReviewData.ts";
-import { useMasteredWords } from "../hooks/useMasteredWords.ts";
 
 interface DailyReviewProps {
   db: IDBDatabase | null;
   isExample: boolean;
 }
 
-export function DailyReview({ db, isExample }: DailyReviewProps) {
-  const { practiseSentence, todayVocab, weekSentenceCount, loading } = useReviewData(db, isExample);
-  const { masteredWords, toggleMastered } = useMasteredWords();
-  const [breakCount, setBreakCount] = useState(0);
-  const [showAnswer, setShowAnswer] = useState(false);
+interface ReviewColumnProps {
+  status: "new" | "mastered";
+  title: string;
+  records: VocabRecord[];
+  selectedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+}
+
+function ReviewColumn({ status, title, records, selectedIds, onToggle }: ReviewColumnProps) {
+  return (
+    <section className="daily-review-column" data-review-status={status}>
+      <div className="daily-review-column-head">
+        <div className="daily-review-column-title">{title}</div>
+        <div className="daily-review-column-count">共 {records.length} 个单词</div>
+      </div>
+      {records.length > 0 ? (
+        <div className="daily-review-word-grid">
+          {records.map((record) => (
+            <button
+              key={record.id}
+              className={`daily-review-word-card${selectedIds.has(record.id) ? " selected" : ""}`}
+              aria-pressed={selectedIds.has(record.id)}
+              onClick={() => onToggle(record.id)}
+              type="button"
+            >
+              <span className="review-vocab-word">{record.word}</span>
+              <span className="review-vocab-phonetic">
+                {record.phonetic ? `/${record.phonetic}/` : "暂无音标"}
+              </span>
+              <span className="review-vocab-def">{record.definition || "暂无释义"}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="daily-review-column-empty">
+          {status === "new" ? "今天还没有主动加入的生词" : "今天还没有标记掌握的单词"}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function DailyReview({ db }: DailyReviewProps) {
+  const { newWords, masteredWords, loading, deleteVocab } = useReviewData(db);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
 
   if (loading) return null;
 
-  const hasSentence = practiseSentence !== null;
-  const hasVocab = todayVocab.length > 0;
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
-  if (!hasSentence && !hasVocab) {
-    return <EmptyState text="今天还没掰过句子，去浏览英文网页试试" />;
-  }
+  const handleDelete = async () => {
+    if (selectedIds.size === 0 || deleting) return;
+    setDeleting(true);
+    const deleted = await deleteVocab([...selectedIds]);
+    if (deleted) setSelectedIds(new Set());
+    setDeleting(false);
+  };
+
+  const isEmpty = newWords.length === 0 && masteredWords.length === 0;
 
   return (
     <>
-      {/* Title + weekly stat */}
-      <div className="rv" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 36 }}>
-        <div>
-          <div className="section-head" style={{ marginBottom: 4 }}>每日回味</div>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.2)" }}>打开看一眼，10 秒搞定</div>
-        </div>
-        <div className="weekly-stat">
-          这周掰了 <span className="weekly-stat-num">{weekSentenceCount}</span> 句
-        </div>
-      </div>
-
-      {/* 断句练习 */}
-      {hasSentence && (
-        <div className="rv">
-          <div className="sub-label">断句练习</div>
-          <GlassCard className="learn-sentence">
-            <BreakPointSentence
-              sentence={practiseSentence.sentence}
-              onBreakCountChange={setBreakCount}
-            />
-          </GlassCard>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16, marginBottom: 44 }}>
-            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.15)" }}>
-              凭语感断，不用想语法 · 断了 {breakCount} 处
+      <div className="section-head rv">每日回味</div>
+      <section className="glass daily-review-panel rv">
+        <div className="daily-review-panel-head">
+          <div>
+            <div className="daily-review-heading">今天加入和掌握的单词</div>
+            <div className="daily-review-summary">
+              生词 {newWords.length} 个 · 已掌握 {masteredWords.length} 个
             </div>
-            <button
-              className="cta-btn"
-              style={{ padding: "10px 28px", fontSize: 13 }}
-              onClick={() => setShowAnswer(!showAnswer)}
-              type="button"
-            >
-              {showAnswer ? "收起答案" : "看答案"}
-            </button>
           </div>
-
-          {/* Answer section */}
-          {showAnswer && (
-            <div className="answer-section rv">
-              <div className="sub-label">AI 分块</div>
-              <GlassCard className="sentence-card" style={{ marginBottom: 0 }}>
-                <ChunkLines
-                  chunked={practiseSentence.chunked}
-                  newWords={practiseSentence.new_words}
-                />
-              </GlassCard>
-            </div>
-          )}
+          <button
+            className="daily-review-delete"
+            disabled={selectedIds.size === 0 || deleting}
+            onClick={handleDelete}
+            type="button"
+          >
+            {deleting ? "删除中…" : selectedIds.size > 0 ? `删除 (${selectedIds.size})` : "删除"}
+          </button>
         </div>
-      )}
-
-      {/* 高频词汇 */}
-      {hasVocab && (
-        <div className="rv">
-          <div className="sub-label">今天掰过的词</div>
-          <div className="review-vocab-grid">
-            {todayVocab.map((v) => {
-              const isMastered = v.status === "mastered" || masteredWords.has(v.word.toLowerCase());
-              return (
-                <GlassCard key={v.id} className="review-vocab-item">
-                  <div className="review-vocab-top">
-                    <span className="review-vocab-word">{v.word}</span>
-                    <span className="review-vocab-freq">×{v.encounterToday}</span>
-                  </div>
-                  <div className="review-vocab-def">{v.definition || ""}</div>
-                  <button
-                    className="review-vocab-mastered"
-                    onClick={() => toggleMastered(v.word)}
-                    type="button"
-                  >
-                    {isMastered ? "✓ 已掌握" : "标记掌握"}
-                  </button>
-                </GlassCard>
-              );
-            })}
-          </div>
+        {isEmpty && (
+          <div className="daily-review-empty">今天还没有主动加入或掌握的单词</div>
+        )}
+        <div className="daily-review-columns">
+          <ReviewColumn
+            status="new"
+            title="生词"
+            records={newWords}
+            selectedIds={selectedIds}
+            onToggle={toggleSelected}
+          />
+          <ReviewColumn
+            status="mastered"
+            title="已掌握"
+            records={masteredWords}
+            selectedIds={selectedIds}
+            onToggle={toggleSelected}
+          />
         </div>
-      )}
+      </section>
     </>
   );
 }

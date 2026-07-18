@@ -1,4 +1,5 @@
 import type { BaitConfig, Message, VocabLevel } from "../shared/types.ts";
+import { bindAppearance } from "../shared/appearance.ts";
 import {
   ASSIST_MODES,
   DISPLAY_MODES,
@@ -93,6 +94,7 @@ async function toggleGlobal(): Promise<void> {
 }
 
 async function init(): Promise<void> {
+  await bindAppearance();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentTab = tab ?? null;
   if (tab?.url) {

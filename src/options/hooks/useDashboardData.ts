@@ -1,78 +1,93 @@
-import { useState, useEffect } from "react";
-import type { LearningRecord, PendingSentenceRecord } from "../../shared/types.ts";
-import { learningRecordDAO, vocabDAO, pendingSentenceDAO } from "../../shared/db.ts";
+import { useCallback, useEffect, useState } from "react";
+import type { VocabRecord } from "../../shared/types.ts";
+import { deleteVocabRecords, moveVocabRecords, vocabDAO } from "../../shared/db.ts";
 import { EXAMPLE_DASHBOARD } from "../exampleData.ts";
+import { summarizeEnrichedDashboardVocab } from "../dashboard-vocab.ts";
+import { fillMissingWordDetails } from "../word-details.ts";
 
-export interface DashboardData {
-  totalSentences: number;
+export interface DashboardSnapshot {
   totalWords: number;
   masteredWords: number;
-  todayCount: number;
-  recentSentences: LearningRecord[];
-  recentPending: PendingSentenceRecord[];
-  pendingCount: number;
+  vocab: VocabRecord[];
   loading: boolean;
 }
 
+export interface DashboardData extends DashboardSnapshot {
+  deleteVocab: (ids: string[]) => Promise<boolean>;
+  moveVocab: (ids: string[], target: "new" | "mastered") => Promise<boolean>;
+  refresh: () => Promise<boolean>;
+}
+
 export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): DashboardData {
-  const [data, setData] = useState<DashboardData>({
-    totalSentences: 0,
+  const [data, setData] = useState<DashboardSnapshot>({
     totalWords: 0,
     masteredWords: 0,
-    todayCount: 0,
-    recentSentences: [],
-    recentPending: [],
-    pendingCount: 0,
+    vocab: [],
     loading: true,
   });
 
-  useEffect(() => {
+  const load = useCallback(async (): Promise<boolean> => {
     if (isExample) {
-      setData({ ...EXAMPLE_DASHBOARD, recentPending: [], pendingCount: 0 });
-      return;
-    }
-
-    if (!db) return;
-
-    async function load() {
-      const [records, allVocab, pending] = await Promise.all([
-        learningRecordDAO.getAll(db!),
-        vocabDAO.getAll(db!),
-        pendingSentenceDAO.getAll(db!),
-      ]);
-
-      const mastered = allVocab.filter((v) => v.status === "mastered");
-      const unanalyzedCount = pending.filter(p => !p.analyzed).length;
-
-      // Today's activity: sentences encountered today
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const todayCount = pending.filter(p => p.created_at >= todayStart.getTime()).length;
-
-      // Sort by created_at descending, take 3 most recent
-      const sorted = [...records].sort((a, b) => b.created_at - a.created_at);
-      const recent = sorted.slice(0, 3);
-
-      // When no analyzed sentences, show recent pending as fallback
-      const unanalyzed = pending.filter(p => !p.analyzed);
-      const recentPend = recent.length > 0
-        ? []
-        : [...unanalyzed].sort((a, b) => b.created_at - a.created_at).slice(0, 3);
-
       setData({
-        totalSentences: records.length + unanalyzedCount,
-        totalWords: allVocab.length,
-        masteredWords: mastered.length,
-        todayCount,
-        recentSentences: recent,
-        recentPending: recentPend,
-        pendingCount: unanalyzedCount,
+        ...summarizeEnrichedDashboardVocab(EXAMPLE_DASHBOARD.vocab),
         loading: false,
       });
+      return true;
     }
 
-    load();
+    if (!db) return false;
+
+    try {
+      const allVocab = await vocabDAO.getAll(db);
+      const enriched = allVocab.map(fillMissingWordDetails);
+      const changed = enriched.filter((record, index) =>
+        record.phonetic !== allVocab[index].phonetic || record.definition !== allVocab[index].definition,
+      );
+      await Promise.all(changed.map((record) => vocabDAO.update(db, record.id, {
+        phonetic: record.phonetic,
+        definition: record.definition,
+      })));
+
+      setData({
+        ...summarizeEnrichedDashboardVocab(enriched),
+        loading: false,
+      });
+      return true;
+    } catch (error) {
+      console.error("Failed to refresh dashboard vocabulary", error);
+      return false;
+    }
   }, [db, isExample]);
 
-  return data;
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const deleteVocab = useCallback(async (ids: string[]): Promise<boolean> => {
+    if (!db || isExample || ids.length === 0) return false;
+
+    try {
+      await deleteVocabRecords(db, ids);
+      return load();
+    } catch (error) {
+      console.error("Failed to delete dashboard vocabulary", error);
+      return false;
+    }
+  }, [db, isExample, load]);
+
+  const moveVocab = useCallback(async (
+    ids: string[],
+    target: "new" | "mastered",
+  ): Promise<boolean> => {
+    if (!db || isExample || ids.length === 0) return false;
+    try {
+      await moveVocabRecords(db, ids, target);
+      return load();
+    } catch (error) {
+      console.error("Failed to move dashboard vocabulary", error);
+      return false;
+    }
+  }, [db, isExample, load]);
+
+  return { ...data, deleteVocab, moveVocab, refresh: load };
 }

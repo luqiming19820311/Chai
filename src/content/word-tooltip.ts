@@ -26,7 +26,6 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
   const addedWords = new Set<string>();
   const explanationCache = new Map<string, string>();
   const audioUrl = chrome.runtime.getURL("icons/volume-2.svg");
-  const checkUrl = chrome.runtime.getURL("icons/check.svg");
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let currentWord = "";
   let displayedWord = "";
@@ -98,7 +97,6 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
       phonetic: currentPhonetic,
       definition: currentDefinition,
       audioUrl,
-      checkUrl,
       added: addedWords.has(currentWord),
       mode: nextMode,
       explanation,

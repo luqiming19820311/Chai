@@ -350,6 +350,61 @@ export const vocabContextDAO = {
   },
 };
 
+/** 在同一事务中删除词条及其所有关联语境。 */
+export async function deleteVocabRecords(db: IDBDatabase, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+
+  const transaction = db.transaction([STORES.vocab, STORES.vocab_contexts], "readwrite");
+  const vocabStore = transaction.objectStore(STORES.vocab);
+  const contextIndex = transaction.objectStore(STORES.vocab_contexts).index("by_vocab_id");
+
+  for (const id of new Set(ids)) {
+    const cursorRequest = contextIndex.openCursor(IDBKeyRange.only(id));
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (cursor) {
+        cursor.delete();
+        cursor.continue();
+        return;
+      }
+      vocabStore.delete(id);
+    };
+  }
+
+  await txToPromise(transaction);
+}
+
+/** 在生词与已掌握之间批量迁移，保留原词条及关联数据。 */
+export async function moveVocabRecords(
+  db: IDBDatabase,
+  ids: string[],
+  target: "new" | "mastered",
+): Promise<void> {
+  if (ids.length === 0) return;
+
+  const now = Date.now();
+  const transaction = db.transaction(STORES.vocab, "readwrite");
+  const store = transaction.objectStore(STORES.vocab);
+
+  for (const id of new Set(ids)) {
+    const request = store.get(id) as IDBRequest<VocabRecord | undefined>;
+    request.onsuccess = () => {
+      const record = request.result;
+      if (!record) return;
+      store.put({
+        ...record,
+        status: target,
+        saved_at: target === "new" ? record.saved_at ?? now : record.saved_at,
+        mastered_at: target === "mastered" ? now : undefined,
+        updated_at: now,
+        is_dirty: true,
+      });
+    };
+  }
+
+  await txToPromise(transaction);
+}
+
 export interface VocabEncounterInput {
   word: string;
   definition?: string;
@@ -363,6 +418,24 @@ export interface VocabEncounterInput {
 export async function recordVocabEncounter(
   db: IDBDatabase,
   input: VocabEncounterInput,
+): Promise<VocabRecord> {
+  return writeVocabEncounter(db, input);
+}
+
+/**
+ * 记录用户明确保存的生词。自动发现的词不设置 saved_at，避免混入生词统计。
+ */
+export async function saveVocabWord(
+  db: IDBDatabase,
+  input: VocabEncounterInput,
+): Promise<VocabRecord> {
+  return writeVocabEncounter(db, input, Date.now());
+}
+
+async function writeVocabEncounter(
+  db: IDBDatabase,
+  input: VocabEncounterInput,
+  savedAt?: number,
 ): Promise<VocabRecord> {
   const word = input.word.trim().toLowerCase();
   if (!word) throw new Error("word is required");
@@ -383,6 +456,7 @@ export async function recordVocabEncounter(
         ...existing,
         definition: input.definition || existing.definition,
         encounter_count: existing.encounter_count + 1,
+        saved_at: existing.saved_at ?? savedAt,
         updated_at: now,
         is_dirty: true,
       }
@@ -393,6 +467,7 @@ export async function recordVocabEncounter(
         definition: input.definition,
         encounter_count: 1,
         first_seen_at: now,
+        saved_at: savedAt,
         updated_at: now,
         is_dirty: true,
       };

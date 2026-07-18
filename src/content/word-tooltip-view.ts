@@ -11,7 +11,6 @@ export interface WordTooltipViewModel {
   phonetic: string;
   definition: string;
   audioUrl: string;
-  checkUrl: string;
   added: boolean;
   mode: WordTooltipMode;
   explanation?: string;
@@ -37,7 +36,6 @@ export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
     `<span class="enlearn-tooltip-def">${escapeHtml(view.definition)}</span>`,
     `<button class="enlearn-tooltip-analyze" type="button" aria-expanded="${view.mode !== "collapsed"}">${analyzeLabel}</button>`,
     `<button class="enlearn-tooltip-sentence-analyze" type="button" aria-expanded="${Boolean(view.sentencePanel)}">${sentenceLabel}</button>`,
-    `<span class="enlearn-tooltip-status" role="status" aria-label="未掌握"><img src="${escapeHtml(view.checkUrl)}" alt=""></span>`,
     mainActions,
   ].join("");
 

@@ -11,7 +11,6 @@ const baseView = {
   phonetic: "ˌkɒnstəˈleɪʃən",
   definition: "n. 星座；群；一批",
   audioUrl: "chrome-extension://test/volume.svg",
-  checkUrl: "chrome-extension://test/check.svg",
   added: false,
 } as const;
 
@@ -24,6 +23,8 @@ describe("buildWordTooltipMarkup", () => {
     expect(html.indexOf("掰词")).toBeLessThan(html.indexOf("句型分析"));
     expect(html).toContain("+ 生词");
     expect(html).toContain("掌握了");
+    expect(html).not.toContain("enlearn-tooltip-status");
+    expect(html).not.toContain("check.svg");
     expect(html).not.toContain("enlearn-tooltip-explanation");
   });
 

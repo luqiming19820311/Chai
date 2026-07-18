@@ -23,6 +23,7 @@ import {
   pendingSentenceDAO,
   learningRecordDAO,
   recordVocabEncounter,
+  saveVocabWord,
   vocabDAO,
 } from "../shared/db.ts";
 
@@ -430,7 +431,7 @@ async function handleMessage(
 
     case "addToVocab": {
       const db = await getDB();
-      await recordVocabEncounter(db, {
+      await saveVocabWord(db, {
         word: message.word,
         definition: message.definition,
         sentence: message.sentence,

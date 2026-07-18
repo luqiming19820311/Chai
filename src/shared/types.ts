@@ -255,6 +255,7 @@ export interface VocabRecord {
   definition?: string; // 释义（含行业义项）
   encounter_count: number; // 遭遇次数
   first_seen_at: number;
+  saved_at?: number; // 用户明确点击“+ 生词”的时间
   mastered_at?: number;
   updated_at: number;
   is_dirty: boolean;

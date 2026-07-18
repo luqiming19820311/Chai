@@ -165,42 +165,39 @@ body.enlearn-paused .enlearn-chunked { display: none !important; }
 body.enlearn-paused .enlearn-trigger { display: none !important; }
 body.enlearn-paused .enlearn-original-hidden { display: block !important; }
 
-/* 暗色模式适配 */
-@media (prefers-color-scheme: dark) {
-  .enlearn-chunked:hover {
-    background: rgba(96, 165, 250, 0.05);
-  }
+/* 深色模式适配；仅作用于插件生成的元素 */
+[data-bai-theme="dark"] .enlearn-chunked:hover {
+  background: rgba(96, 165, 250, 0.05);
+}
 
-  .enlearn-word {
-    border-bottom-color: rgba(96, 165, 250, 0.45);
-  }
+[data-bai-theme="dark"] .enlearn-word {
+  border-bottom-color: rgba(96, 165, 250, 0.45);
+}
 
-  .enlearn-word:hover {
-    border-bottom-color: #60a5fa;
-  }
+[data-bai-theme="dark"] .enlearn-word:hover {
+  border-bottom-color: #60a5fa;
+}
 
-  .enlearn-trigger {
-    color: rgba(96, 165, 250, 0.35);
-  }
+[data-bai-theme="dark"] .enlearn-trigger {
+  color: rgba(96, 165, 250, 0.35);
+}
 
-  .enlearn-trigger:hover {
-    opacity: 1 !important;
-    background: rgba(96, 165, 250, 0.12);
-    color: #60a5fa;
-  }
+[data-bai-theme="dark"] .enlearn-trigger:hover {
+  opacity: 1 !important;
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
 
-  .enlearn-separator {
-    color: rgba(96, 165, 250, 0.35);
-  }
+[data-bai-theme="dark"] .enlearn-separator {
+  color: rgba(96, 165, 250, 0.35);
+}
 
-  .enlearn-loading::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(96, 165, 250, 0.08) 50%,
-      transparent 100%
-    );
-  }
-
+[data-bai-theme="dark"] .enlearn-loading::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(96, 165, 250, 0.08) 50%,
+    transparent 100%
+  );
 }
 `;

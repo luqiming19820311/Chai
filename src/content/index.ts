@@ -20,6 +20,7 @@ import { createChunkedElement } from "./renderer.ts";
 import { ENLEARN_STYLES } from "./styles.ts";
 import { compactScanRoots } from "./scan-roots.ts";
 import { setupWordTooltip } from "./word-tooltip.ts";
+import { bindAppearance } from "../shared/appearance.ts";
 
 // ========== 词汇数据（构建时打包）==========
 
@@ -60,6 +61,7 @@ function onTriggerParentLeave(e: MouseEvent): void {
 // ========== 初始化 ==========
 
 async function init(): Promise<void> {
+  void bindAppearance({ applyColorScheme: false });
   const style = document.createElement("style");
   style.textContent = ENLEARN_STYLES;
   style.id = "enlearn-styles";

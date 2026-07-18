@@ -1,8 +1,5 @@
-import type { PatternKey } from "../../shared/types.ts";
-import { GlassCard } from "../components/GlassCard.tsx";
-import { PatternTag } from "../components/PatternTag.tsx";
-import { ChunkLines } from "../components/ChunkLines.tsx";
-import { EmptyState } from "../components/EmptyState.tsx";
+import { useMemo, useState } from "react";
+import { VocabPill } from "../components/VocabPill.tsx";
 import { useDashboardData } from "../hooks/useDashboardData.ts";
 
 interface DashboardProps {
@@ -14,29 +11,59 @@ interface DashboardProps {
   onGoToSettings: () => void;
 }
 
-function formatTimeAgo(timestamp: number): string {
-  const diff = Date.now() - timestamp;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "刚刚";
-  if (mins < 60) return `${mins} 分钟前`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} 小时前`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "昨天";
-  return `${days} 天前`;
-}
-
-function extractDomain(url?: string): string {
-  if (!url) return "";
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
-}
+type VocabView = "new" | "mastered";
 
 export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, onGoToSettings }: DashboardProps) {
-  const { totalSentences, totalWords, masteredWords, todayCount, recentSentences, recentPending, loading } = useDashboardData(db, isExample);
+  const { totalWords, masteredWords, vocab, loading, deleteVocab, moveVocab, refresh } = useDashboardData(db, isExample);
+  const [vocabView, setVocabView] = useState<VocabView | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const visibleVocab = useMemo(() => {
+    if (!vocabView) return [];
+    return vocab.filter((record) =>
+      vocabView === "mastered" ? record.status === "mastered" : record.status !== "mastered",
+    );
+  }, [vocab, vocabView]);
+
+  const openVocabView = (view: VocabView | null) => {
+    setSelectedIds(new Set());
+    setVocabView(view);
+  };
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleDelete = async () => {
+    if (selectedIds.size === 0 || deleting || moving || isExample) return;
+    setDeleting(true);
+    const deleted = await deleteVocab([...selectedIds]);
+    if (deleted) setSelectedIds(new Set());
+    setDeleting(false);
+  };
+
+  const handleMove = async () => {
+    if (!vocabView || selectedIds.size === 0 || deleting || moving || isExample) return;
+    setMoving(true);
+    const moved = await moveVocab([...selectedIds], vocabView === "new" ? "mastered" : "new");
+    if (moved) setSelectedIds(new Set());
+    setMoving(false);
+  };
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    const refreshed = await refresh();
+    if (refreshed) setSelectedIds(new Set());
+    setRefreshing(false);
+  };
 
   if (loading) return null;
 
@@ -44,64 +71,84 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
     <>
       {/* Stats row */}
       <div className="stats-row rv">
-        <GlassCard className="stat-card">
-          <div className="stat-num">{todayCount}</div>
-          <div className="stat-label">今日掰句</div>
-        </GlassCard>
-        <GlassCard className="stat-card">
-          <div className="stat-num">{totalSentences}</div>
-          <div className="stat-label">难句</div>
-        </GlassCard>
-        <GlassCard className="stat-card">
+        <button
+          className={`glass stat-card stat-card-action${vocabView === "new" ? " active" : ""}`}
+          data-vocab-status="new"
+          aria-expanded={vocabView === "new"}
+          aria-controls="dashboard-vocab-list"
+          onClick={() => openVocabView("new")}
+          type="button"
+        >
           <div className="stat-num">{totalWords}</div>
           <div className="stat-label">生词</div>
-        </GlassCard>
-        <GlassCard className="stat-card">
+          <span className="stat-hint">查看单词 →</span>
+        </button>
+        <button
+          className={`glass stat-card stat-card-action${vocabView === "mastered" ? " active" : ""}`}
+          data-vocab-status="mastered"
+          aria-expanded={vocabView === "mastered"}
+          aria-controls="dashboard-vocab-list"
+          onClick={() => openVocabView("mastered")}
+          type="button"
+        >
           <div className="stat-num">{masteredWords}</div>
           <div className="stat-label">已掌握</div>
-        </GlassCard>
+          <span className="stat-hint">查看单词 →</span>
+        </button>
       </div>
 
-      {/* Recent sentences — analyzed or pending fallback */}
-      {recentSentences.length > 0 ? (
-        <>
-          <div className="section-head rv">难句精析</div>
-          {recentSentences.map((record) => (
-            <GlassCard key={record.id} className="sentence-card rv">
-              <div className="sentence-meta">
-                {record.pattern_key && (
-                  <PatternTag patternKey={record.pattern_key} />
-                )}
-                <span className="sentence-source">
-                  {extractDomain(record.source_url)}
-                  {record.source_url && " · "}
-                  {formatTimeAgo(record.created_at)}
-                </span>
-              </div>
-              <ChunkLines
-                chunked={record.chunked}
-                newWords={record.new_words}
-              />
-            </GlassCard>
-          ))}
-        </>
-      ) : recentPending.length > 0 ? (
-        <>
-          <div className="section-head rv">最近遇到的句子</div>
-          {recentPending.map((p) => (
-            <GlassCard key={p.id} className="sentence-card rv">
-              <div className="sentence-meta">
-                <span className="sent-badge sent-badge-manual">待分析</span>
-                <span className="sentence-source">
-                  {p.source_hostname} · {formatTimeAgo(p.created_at)}
-                </span>
-              </div>
-              <div className="sent-item-text" style={{ WebkitLineClamp: 3 }}>{p.text}</div>
-            </GlassCard>
-          ))}
-        </>
-      ) : (
-        <EmptyState text="还没掰过句子，去浏览英文网页试试" />
+      {vocabView && (
+        <section id="dashboard-vocab-list" className="glass dashboard-vocab-list rv">
+          <div className="dashboard-vocab-head">
+            <div>
+              <div className="section-head">{vocabView === "mastered" ? "已掌握" : "生词"}</div>
+              <div className="dashboard-vocab-count">共 {visibleVocab.length} 个单词</div>
+            </div>
+            <div className="dashboard-vocab-actions">
+              <button
+                className="dashboard-vocab-move"
+                disabled={selectedIds.size === 0 || deleting || moving || isExample}
+                onClick={handleMove}
+                title={isExample ? "示例数据不可修改" : undefined}
+                type="button"
+              >
+                {moving ? "处理中…" : vocabView === "new" ? "掌握" : "生词"}
+              </button>
+              <button
+                className="dashboard-vocab-delete"
+                disabled={selectedIds.size === 0 || deleting || moving || isExample}
+                onClick={handleDelete}
+                title={isExample ? "示例数据不可删除" : undefined}
+                type="button"
+              >
+                {deleting ? "删除中…" : selectedIds.size > 0 ? `删除 (${selectedIds.size})` : "删除"}
+              </button>
+              <button className="dashboard-vocab-close" onClick={() => openVocabView(null)} type="button">
+                收起
+              </button>
+            </div>
+          </div>
+          {visibleVocab.length > 0 ? (
+            <div className="dashboard-vocab-grid">
+              {visibleVocab.map((record) => (
+                <VocabPill
+                  key={record.id}
+                  word={record.word}
+                  phonetic={record.phonetic}
+                  showPhonetic
+                  definition={record.definition || "暂无释义"}
+                  mastered={record.status === "mastered"}
+                  selected={selectedIds.has(record.id)}
+                  onSelect={() => toggleSelected(record.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="dashboard-vocab-empty">
+              {vocabView === "mastered" ? "还没有已掌握的单词" : "还没有生词"}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Nudge banner: has pending data but no API */}
@@ -117,9 +164,14 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
       )}
 
       {/* CTA */}
-      <button className="cta-btn rv" onClick={onGoToReview} type="button">
-        每日回味 →
-      </button>
+      <div className="dashboard-footer-actions rv">
+        <button className="cta-btn" onClick={onGoToReview} type="button">
+          每日回味 →
+        </button>
+        <button className="dashboard-refresh" disabled={refreshing} onClick={handleRefresh} type="button">
+          {refreshing ? "刷新中…" : "刷新"}
+        </button>
+      </div>
     </>
   );
 }

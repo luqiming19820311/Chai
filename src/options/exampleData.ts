@@ -1,5 +1,5 @@
-import type { DashboardData } from "./hooks/useDashboardData.ts";
-import type { ReviewData } from "./hooks/useReviewData.ts";
+import type { DashboardSnapshot } from "./hooks/useDashboardData.ts";
+import type { ReviewSnapshot } from "./hooks/useReviewData.ts";
 import type { LearningRecord, PatternKey, VocabRecord } from "../shared/types.ts";
 
 // ========== 示例 LearningRecord（5 条，覆盖 5 种句式） ==========
@@ -109,7 +109,7 @@ const exampleSentences: LearningRecord[] = [
 
 // ========== 示例 VocabRecord（3 个，用于每日回味） ==========
 
-const exampleVocab: (VocabRecord & { encounterToday: number })[] = [
+export const EXAMPLE_VOCAB: (VocabRecord & { encounterToday: number })[] = [
   {
     id: "vocab-ex-001",
     word: "autonomous",
@@ -147,21 +147,24 @@ const exampleVocab: (VocabRecord & { encounterToday: number })[] = [
 
 // ========== 导出三个常量 ==========
 
-export const EXAMPLE_DASHBOARD: DashboardData = {
-  totalSentences: 23,
-  totalWords: 47,
-  masteredWords: 12,
-  todayCount: 8,
-  recentSentences: exampleSentences.slice(0, 3),
-  recentPending: [],
-  pendingCount: 0,
+export const EXAMPLE_DASHBOARD: DashboardSnapshot = {
+  totalWords: EXAMPLE_VOCAB.filter((record) => record.status !== "mastered").length,
+  masteredWords: EXAMPLE_VOCAB.filter((record) => record.status === "mastered").length,
+  vocab: EXAMPLE_VOCAB,
   loading: false,
 };
 
-export const EXAMPLE_REVIEW: ReviewData = {
-  practiseSentence: exampleSentences[3], // 自动驾驶句（先说背景）
-  todayVocab: exampleVocab,
-  weekSentenceCount: 15,
+export const EXAMPLE_REVIEW: ReviewSnapshot = {
+  newWords: EXAMPLE_VOCAB.slice(0, 2).map((record, index) => ({
+    ...record,
+    status: "new",
+    saved_at: now - (index + 1) * HOUR,
+  })),
+  masteredWords: [{
+    ...EXAMPLE_VOCAB[2],
+    status: "mastered",
+    mastered_at: now - 3 * HOUR,
+  }],
   loading: false,
 };
 

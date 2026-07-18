@@ -1,52 +1,51 @@
-# Tooltip 视觉质检
+# Design QA
 
-- Source visual truth: `/var/folders/xc/6fbbh18j3xl6jddzpb64rz_m0000gn/T/codex-clipboard-15fa5e65-5a8b-4807-91b7-f9cacfa49e03.png`
-- Browser-rendered implementation: `/tmp/bai-it-tooltip-rich.png`
-- Normalized implementation: `/tmp/bai-it-tooltip-rich-normalized.png`
-- Combined comparison: `/tmp/bai-it-tooltip-comparison.png`
-- Browser: Google Chrome
-- Viewport: implementation captured at `800 x 600`, then uniformly scaled and cropped to the source component scale at `2140 x 780`
-- State: hover on annotated word `unique`, light webpage, Tooltip fully visible above the word
+## Targets
 
-## Full-view comparison evidence
+- Daily Review source: `/var/folders/xc/6fbbh18j3xl6jddzpb64rz_m0000gn/T/codex-clipboard-cb82ac25-e2c5-4eac-b908-ed80c769cc42.png`
+- Daily Review implementation: `/tmp/bai-it-daily-review-clean.png`
+- Daily Review comparison: `/tmp/bai-it-review-comparison.png`
+- Dashboard source: `/var/folders/xc/6fbbh18j3xl6jddzpb64rz_m0000gn/T/codex-clipboard-d52ba23d-f981-49d7-b4ea-5bb6bcc53c00.png`
+- Dashboard implementation: `/tmp/bai-it-dashboard-clean.png`
+- Dashboard comparison: `/tmp/bai-it-dashboard-font-comparison.png`
+- Viewport: 832 x 736 CSS pixels, device scale factor 2
+- States: Daily Review example vocabulary list; Dashboard vocabulary cards collapsed
 
-The combined comparison places the reference on the left and the browser-rendered implementation on the right. The component has the same single-row hierarchy, dark navy surface, rounded frame, elevation, ordering, and compact density. The surrounding fixture content is intentionally different and is not part of the component match.
+## Evidence
 
-## Focused region comparison evidence
+The side-by-side Daily Review comparison shows that the annotated example banner, weekly sentence count, subtitle, breakpoint exercise, and answer action are absent while the page title and vocabulary review cards remain. The Dashboard comparison shows the annotated example banner is absent and the two vocabulary cards remain unchanged apart from the requested statistic-number font stack.
 
-The Tooltip itself is the focused region. Its visible content matches the reference in order: blue word, muted phonetic, speaker icon, Chinese definition, circular check status, `+ 生词`, and `掌握了`. A separate crop was unnecessary because the normalized full comparison already renders all text, icons, borders, and spacing legibly.
+The full-page captures are also the focused evidence because all changed areas and retained controls are legible at 1664 x 1472. No additional crop was needed.
 
 ## Findings
 
-- No actionable P0/P1/P2 differences remain.
-- Fonts and typography: system sans-serif family, weights, size ratios, line height, and single-line wrapping match the reference hierarchy.
-- Spacing and layout rhythm: horizontal gaps, padding, pill dimensions, radius, and shadow match the source component proportions.
-- Colors and visual tokens: navy background, light text, muted secondary text, blue word accent, subdued borders, and status treatment match.
-- Image quality and asset fidelity: speaker and check use local Lucide SVG assets and remain sharp at the tested scale; no placeholder, emoji, or CSS-drawn icon is used.
-- Copy and content: word, phonetic, full Chinese definition, status, vocabulary action, and mastery action all match the reference.
+No actionable P0, P1, or P2 differences remain.
 
-## Interaction and console checks
+- Fonts and typography: Dashboard statistic numbers declare `Microsoft YaHei`, `微软雅黑`, then `sans-serif`; existing typography elsewhere is unchanged.
+- Spacing and layout rhythm: removing the annotated regions closes the vacated space without changing navigation, vocabulary card sizing, or content-grid alignment.
+- Colors and visual tokens: existing dark glass surfaces, red accents, borders, and opacity tokens are preserved.
+- Image quality and asset fidelity: no image or icon asset changed or required replacement.
+- Copy and content: removed copy no longer appears; retained Daily Review and vocabulary copy remains unchanged.
 
-- Hover/clicking the English word opens the full Tooltip.
-- Clicking the Chinese definition preserves every surrounding control.
-- Clicking pronunciation keeps the Tooltip open and invokes local speech synthesis.
-- `+ 生词` persists the word and definition; `掌握了` persists mastery and removes matching annotations.
-- Browser acceptance checked the content-page console and page errors.
+## Interaction Verification
 
-## Comparison history
+- Daily Review navigation opens normally and still renders all example vocabulary cards.
+- Vocabulary mastery buttons remain present.
+- Dashboard vocabulary and mastered cards still open their matching lists.
+- Settings and provider-model interactions still pass.
+- Browser acceptance reported no Options-page console errors.
 
-### Pass 1
+## Comparison History
 
-- Earlier findings: none at P0/P1/P2 after normalized side-by-side comparison.
-- Fixes made: no post-comparison visual fixes required.
-- Post-fix evidence: `/tmp/bai-it-tooltip-comparison.png`.
+- Pass 1: implementation captures confirmed all annotated removal targets were absent. No P0/P1/P2 visual fix was required.
+- Pass 2: a collapsed Dashboard capture was added to match the source interaction state and confirm the number typography without an expanded list.
 
-## Implementation checklist
+## Implementation Checklist
 
-- [x] Restore all reference content and actions.
-- [x] Preserve the card when the definition is clicked.
-- [x] Verify browser persistence and mastery behavior.
-- [x] Verify visual fidelity in a combined comparison.
-- [x] Verify no content-page console errors.
+- [x] Remove example banners from Options pages.
+- [x] Remove weekly count and breakpoint exercise from Daily Review.
+- [x] Preserve Daily Review vocabulary functionality.
+- [x] Apply the Microsoft YaHei font stack only to Dashboard statistic numbers.
+- [x] Verify typecheck, unit tests, build, browser interactions, screenshots, and console output.
 
 final result: passed

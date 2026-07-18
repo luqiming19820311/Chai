@@ -6,6 +6,8 @@ import { fetchProviderModels, selectAvailableModel } from "../../shared/provider
 import { GlassCard } from "../components/GlassCard.tsx";
 import { PROVIDER_INFO } from "../constants.ts";
 import { selectActiveProvider } from "../logic.ts";
+import { AppearanceSettings } from "../components/AppearanceSettings.tsx";
+import type { AppearancePreference } from "../../shared/appearance.ts";
 
 const PROVIDER_KEYS: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
 
@@ -15,9 +17,17 @@ interface SettingsProps {
   config: { llm: LLMMultiConfig };
   configLoading: boolean;
   updateLLM: (partial: Partial<LLMMultiConfig>) => Promise<void>;
+  appearance: AppearancePreference;
+  onAppearanceChange: (value: AppearancePreference) => void;
 }
 
-export function Settings({ config, configLoading: loading, updateLLM }: SettingsProps) {
+export function Settings({
+  config,
+  configLoading: loading,
+  updateLLM,
+  appearance,
+  onAppearanceChange,
+}: SettingsProps) {
   const [activeProvider, setActiveProvider] = useState<ProviderKey>("gemini");
   const [verifyStatus, setVerifyStatus] = useState<Record<ProviderKey, "idle" | "checking" | "ok" | "error">>({
     gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
@@ -119,7 +129,8 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
   const catalogStatus = modelCatalogStatus[activeProvider];
 
   return (
-    <div className="settings-section rv">
+    <>
+      <div className="settings-section rv">
       <div className="settings-section-title">API Key</div>
       <GlassCard className="settings-card">
         <div className="settings-provider-row">
@@ -185,7 +196,12 @@ export function Settings({ config, configLoading: loading, updateLLM }: Settings
               ? `已更新 ${models.length} 个可用文本模型。`
               : providerInfo.hint}
         </div>
-      </GlassCard>
-    </div>
+        </GlassCard>
+      </div>
+      <AppearanceSettings
+        appearance={appearance}
+        onAppearanceChange={onAppearanceChange}
+      />
+    </>
   );
 }

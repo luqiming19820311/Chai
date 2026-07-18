@@ -127,7 +127,7 @@ try {
       phonetic: tooltip?.querySelector(".enlearn-tooltip-phonetic")?.textContent,
       definition: tooltip?.querySelector(".enlearn-tooltip-def")?.textContent,
       audioLabel: tooltip?.querySelector(".enlearn-tooltip-audio")?.getAttribute("aria-label"),
-      statusLabel: tooltip?.querySelector(".enlearn-tooltip-status")?.getAttribute("aria-label"),
+      hasStatusIcon: Boolean(tooltip?.querySelector(".enlearn-tooltip-status")),
       analyzeLabel: tooltip?.querySelector(".enlearn-tooltip-analyze")?.textContent,
       sentenceAnalyzeLabel: tooltip?.querySelector(".enlearn-tooltip-sentence-analyze")?.textContent,
       addLabel: tooltip?.querySelector(".enlearn-pill-add")?.textContent,
@@ -138,7 +138,7 @@ try {
   assert(Boolean(richTooltip.phonetic?.match(/^\/.+\/$/)), "Tooltip 显示离线音标");
   assert(richTooltip.definition === "a. 独一无二的, 独特的, 稀罕的", "Tooltip 显示完整中文释义");
   assert(richTooltip.audioLabel === "播放 unique 的发音", "Tooltip 提供发音按钮");
-  assert(richTooltip.statusLabel === "未掌握", "Tooltip 显示掌握状态");
+  assert(!richTooltip.hasStatusIcon, "Tooltip 不再显示独立勾选状态图标");
   assert(richTooltip.analyzeLabel?.includes("掰词"), "Tooltip 显示掰词按钮");
   assert(richTooltip.sentenceAnalyzeLabel?.includes("句型分析"), "Tooltip 在指定位置显示句型分析按钮");
   assert(richTooltip.addLabel === "+ 生词" && richTooltip.knowLabel === "掌握了", "Tooltip 显示收藏与掌握操作");
@@ -275,7 +275,6 @@ try {
     Boolean(tooltip.querySelector(".enlearn-tooltip-name") &&
       tooltip.querySelector(".enlearn-tooltip-phonetic") &&
       tooltip.querySelector(".enlearn-tooltip-audio") &&
-      tooltip.querySelector(".enlearn-tooltip-status") &&
       tooltip.querySelector(".enlearn-pill-add, .enlearn-pill-active-add") &&
       tooltip.querySelector(".enlearn-pill-know"))),
   "点击中文释义不会清空 Tooltip 其他内容");
@@ -296,6 +295,30 @@ try {
   });
   assert(masteredUnique, "掌握了会持久化并移除当前页同词标注");
   assert(contentErrors.length === 0, "Tooltip 交互期间页面控制台无错误");
+
+  await runtimeMessage({
+    type: "saveSentence",
+    text: "Because the method used big warehouses and forks, the result changed.",
+    source_url: "https://example.com/automatic-discovery",
+    source_hostname: "example.com",
+    manual: false,
+    new_words: ["because", "method", "big", "warehouses", "forks"],
+  });
+  await runtimeMessage({
+    type: "addToVocab",
+    word: "method",
+    definition: "方法",
+    sentence: "Because the method worked, the result changed.",
+    sourceUrl: "https://example.com/manual-save",
+  });
+  await runtimeMessage({
+    type: "addToVocab",
+    word: "whenever",
+    definition: "每当；不论何时",
+    sentence: "Whenever it happens, remember it.",
+    sourceUrl: "https://example.com/daily-new",
+  });
+  await runtimeMessage({ type: "markMastered", word: "control" });
 
   await contentPage.evaluate(() => {
     const paragraph = document.createElement("p");
@@ -487,11 +510,139 @@ try {
 
   console.log("\n[Options 与敏感配置存储]");
   const optionsPage = await browser.newPage();
+  const optionsErrors = [];
+  optionsPage.on("console", message => {
+    if (message.type() === "error") optionsErrors.push(message.text());
+  });
+  optionsPage.on("pageerror", error => optionsErrors.push(error.message));
+  await optionsPage.setViewport({ width: 832, height: 736, deviceScaleFactor: 2 });
   await optionsPage.goto(`chrome-extension://${extensionId}/options.html#settings`, { waitUntil: "domcontentloaded" });
   await optionsPage.waitForSelector(".settings-input");
   const navLabels = await optionsPage.$$eval(".nav-item", items => items.map(item => item.textContent?.trim()));
-  assert(navLabels.join(",") === "总览,每日回味,难句集,设置", "Options 四个导航项正常渲染");
+  assert(navLabels.join(",") === "总览,每日回味,设置", "Options 仅保留总览、每日回味和设置导航");
   assert(await optionsPage.$$eval(".settings-provider-btn", buttons => buttons.length) === 5, "设置页显示 5 个 Provider");
+  assert(await optionsPage.$$eval(".appearance-option", buttons => buttons.length) === 3, "设置页显示 3 个外观选项");
+  assert(await optionsPage.$eval('.appearance-option[data-appearance="system"]', button =>
+    button.getAttribute("aria-checked") === "true"), "新安装默认跟随系统外观");
+
+  const verifyAppearance = async (preference, theme, colors) => {
+    await optionsPage.bringToFront();
+    await optionsPage.click(`.appearance-option[data-appearance="${preference}"]`);
+    await optionsPage.waitForFunction(expected =>
+      document.documentElement.dataset.baiTheme === expected,
+    {}, theme);
+    await popupPage.waitForFunction(expected =>
+      document.documentElement.dataset.baiTheme === expected,
+    {}, theme);
+    await contentPage.waitForFunction(expected =>
+      document.documentElement.dataset.baiTheme === expected,
+    {}, theme);
+    await wait(250);
+
+    const storedAppearance = await controlPage.evaluate(async () =>
+      (await chrome.storage.sync.get("appearance")).appearance);
+    assert(storedAppearance === preference, `${preference} 外观写入 sync storage`);
+
+    const optionsColor = await optionsPage.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--page-bg").trim());
+    const popupColor = await popupPage.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
+    assert(optionsColor === colors.options, `Options 切换为${theme === "light" ? "浅色" : "深色"}主题`);
+    assert(popupColor === colors.popup, `Popup 切换为${theme === "light" ? "浅色" : "深色"}主题`);
+
+    const tooltipColor = await contentPage.$eval(".enlearn-tooltip", tooltip => {
+      tooltip.style.display = "block";
+      tooltip.style.left = "24px";
+      tooltip.style.top = "24px";
+      return getComputedStyle(tooltip).backgroundColor;
+    });
+    assert(tooltipColor === colors.tooltip, `网页浮层切换为${theme === "light" ? "浅色" : "深色"}主题`);
+
+    await optionsPage.bringToFront();
+    await wait(250);
+    await optionsPage.screenshot({ path: `/tmp/bai-it-settings-${theme}.png`, fullPage: true });
+    await popupPage.bringToFront();
+    await wait(250);
+    await popupPage.screenshot({ path: `/tmp/bai-it-popup-${theme}.png` });
+    await contentPage.bringToFront();
+    await contentPage.screenshot({ path: `/tmp/bai-it-tooltip-${theme}.png` });
+    await optionsPage.bringToFront();
+  };
+
+  await verifyAppearance("light", "light", {
+    options: "#f7f4ef",
+    popup: "#fbfaf7",
+    tooltip: "rgb(255, 253, 250)",
+  });
+  await verifyAppearance("dark", "dark", {
+    options: "#09090b",
+    popup: "#101012",
+    tooltip: "rgb(15, 15, 26)",
+  });
+
+  await optionsPage.evaluate(() => { window.location.hash = "review"; });
+  await optionsPage.waitForSelector(".daily-review-columns");
+  const reviewSummary = await optionsPage.evaluate(() => ({
+    title: document.querySelector(".section-head")?.textContent?.trim(),
+    columnTitles: Array.from(document.querySelectorAll(".daily-review-column-title"), item => item.textContent?.trim()),
+    newWords: Array.from(document.querySelectorAll('[data-review-status="new"] .review-vocab-word'), item => item.textContent?.trim()),
+    masteredWords: Array.from(document.querySelectorAll('[data-review-status="mastered"] .review-vocab-word'), item => item.textContent?.trim()),
+    hasDetails: Array.from(document.querySelectorAll(".daily-review-word-card")).every(card =>
+      Boolean(card.querySelector(".review-vocab-phonetic")?.textContent?.trim()) &&
+      Boolean(card.querySelector(".review-vocab-def")?.textContent?.trim())),
+    hasBanner: Boolean(document.querySelector(".onboarding-banner")),
+    hasWeeklyStat: Boolean(document.querySelector(".weekly-stat")),
+    hasBreakExercise: Boolean(document.querySelector(".learn-sentence, .break-point, .answer-section")),
+  }));
+  assert(reviewSummary.title === "每日回味", "每日回味标题正常显示");
+  assert(reviewSummary.columnTitles.join(",") === "生词,已掌握", "每日回味按草图显示生词和已掌握双栏");
+  assert(
+    reviewSummary.newWords.sort().join(",") === "method,whenever",
+    "生词栏只显示今天主动加入的生词",
+  );
+  assert(
+    reviewSummary.masteredWords.sort().join(",") === "control,unique",
+    "已掌握栏只显示今天标记掌握的词",
+  );
+  assert(reviewSummary.hasDetails, "每日回味词卡显示音标和释义");
+  assert(!reviewSummary.hasBanner && !reviewSummary.hasWeeklyStat && !reviewSummary.hasBreakExercise, "每日回味移除示例提示、周统计和断句练习");
+
+  const selectReviewWord = async word => {
+    const selected = await optionsPage.evaluate(targetWord => {
+      const cards = Array.from(document.querySelectorAll(".daily-review-word-card"));
+      const card = cards.find(item => item.querySelector(".review-vocab-word")?.textContent?.trim() === targetWord);
+      if (!(card instanceof HTMLElement)) return false;
+      card.click();
+      return true;
+    }, word);
+    assert(selected, `每日回味可选择 ${word}`);
+  };
+  await selectReviewWord("whenever");
+  await selectReviewWord("control");
+  await optionsPage.click(".daily-review-delete");
+  await optionsPage.waitForFunction(() =>
+    document.querySelectorAll('[data-review-status="new"] .daily-review-word-card').length === 1 &&
+    document.querySelectorAll('[data-review-status="mastered"] .daily-review-word-card').length === 1);
+  const deletedReviewWords = await controlPage.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("openen-data", 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction("vocab", "readonly");
+    const index = transaction.objectStore("vocab").index("by_word");
+    const find = word => new Promise((resolve, reject) => {
+      const request = index.get(word);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return { whenever: await find("whenever"), control: await find("control") };
+  });
+  assert(!deletedReviewWords.whenever && !deletedReviewWords.control, "每日回味可跨栏永久删除选中的生词和已掌握词");
+  await optionsPage.screenshot({ path: "/tmp/bai-it-daily-review-clean.png", fullPage: true });
+
+  await optionsPage.evaluate(() => { window.location.hash = "settings"; });
+  await optionsPage.waitForSelector(".settings-input");
 
   await optionsPage.type(".settings-input", testApiKey);
   await optionsPage.waitForFunction(key => {
@@ -507,6 +658,96 @@ try {
   const syncedConfig = JSON.stringify(stored.sync);
   assert(!syncedConfig.includes(testApiKey), "API Key 不会写入 sync storage");
   assert(stored.local.llmApiKeys?.gemini === testApiKey, "API Key 写入 local storage");
+
+  await optionsPage.evaluate(() => { window.location.hash = "dashboard"; });
+  await optionsPage.waitForSelector('.stat-card-action[data-vocab-status="new"]');
+  const dashboardSummary = await optionsPage.evaluate(() => ({
+    labels: Array.from(document.querySelectorAll(".stat-card-action .stat-label"), item => item.textContent?.trim()),
+    numbers: Array.from(document.querySelectorAll(".stat-card-action .stat-num"), item => item.textContent?.trim()),
+    sentenceCards: document.querySelectorAll(".sentence-card").length,
+    hasBanner: Boolean(document.querySelector(".onboarding-banner")),
+    numberFont: getComputedStyle(document.querySelector(".stat-num")).fontFamily,
+  }));
+  assert(dashboardSummary.labels.join(",") === "生词,已掌握", "总览仅保留生词和已掌握统计卡");
+  assert(dashboardSummary.numbers.join(",") === "1,1", "自动发现多个词后，手动加入一个词只增加一个生词");
+  assert(dashboardSummary.sentenceCards === 0, "总览不再显示最近句子区域");
+  assert(!dashboardSummary.hasBanner, "总览不再显示示例提示条");
+  assert(dashboardSummary.numberFont.includes("Microsoft YaHei"), "总览统计数字使用微软雅黑字体栈");
+  await optionsPage.screenshot({ path: "/tmp/bai-it-dashboard-clean.png", fullPage: true });
+
+  const selectDashboardWord = async word => {
+    const selected = await optionsPage.evaluate(targetWord => {
+      const pills = Array.from(document.querySelectorAll("#dashboard-vocab-list .dashboard-vocab-selectable"));
+      const pill = pills.find(item => item.querySelector(".sent-vocab-word")?.textContent?.trim() === targetWord);
+      if (!(pill instanceof HTMLElement)) return false;
+      pill.click();
+      return true;
+    }, word);
+    assert(selected, `词表中可选择 ${word}`);
+  };
+
+  await optionsPage.click('.stat-card-action[data-vocab-status="mastered"]');
+  await optionsPage.waitForFunction(() =>
+    document.querySelector("#dashboard-vocab-list .section-head")?.textContent === "已掌握");
+  const masteredDetails = await optionsPage.$eval("#dashboard-vocab-list .dashboard-vocab-selectable", pill => ({
+    word: pill.querySelector(".sent-vocab-word")?.textContent?.trim(),
+    phonetic: pill.querySelector(".sent-vocab-phonetic")?.textContent?.trim(),
+    definition: pill.querySelector(".sent-vocab-def")?.textContent?.trim(),
+  }));
+  assert(masteredDetails.word === "unique", "点击已掌握统计卡可查看已掌握单词");
+  assert(Boolean(masteredDetails.phonetic) && !masteredDetails.phonetic.includes("暂无"), "历史已掌握词补全音标");
+  assert(Boolean(masteredDetails.definition) && !masteredDetails.definition.includes("暂无"), "历史已掌握词补全词性与中文释义");
+
+  await optionsPage.click('.stat-card-action[data-vocab-status="new"]');
+  await optionsPage.waitForFunction(() =>
+    document.querySelector("#dashboard-vocab-list .section-head")?.textContent === "生词");
+  const savedWords = await optionsPage.$$eval(
+    "#dashboard-vocab-list .sent-vocab-word",
+    words => words.map(word => word.textContent?.trim()),
+  );
+  assert(savedWords.join(",") === "method", "生词列表只显示用户明确加入的单词");
+  await selectDashboardWord("method");
+  await optionsPage.click("#dashboard-vocab-list .dashboard-vocab-move");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "0");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="mastered"] .stat-num')?.textContent === "2");
+  assert(true, "选中生词后可批量移到已掌握并刷新统计");
+
+  await optionsPage.click('.stat-card-action[data-vocab-status="mastered"]');
+  await optionsPage.waitForFunction(() =>
+    document.querySelector("#dashboard-vocab-list .section-head")?.textContent === "已掌握");
+  await selectDashboardWord("method");
+  await optionsPage.click("#dashboard-vocab-list .dashboard-vocab-move");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "1");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="mastered"] .stat-num')?.textContent === "1");
+  assert(true, "选中已掌握词后可批量移回生词并刷新统计");
+
+  await runtimeMessage({
+    type: "addToVocab",
+    word: "whenever",
+    definition: "每当；不论何时",
+    sentence: "Whenever it happens, refresh the list.",
+    sourceUrl: "https://example.com/refresh",
+  });
+  const countBeforeRefresh = await optionsPage.$eval(
+    '.stat-card-action[data-vocab-status="new"] .stat-num', item => item.textContent?.trim());
+  assert(countBeforeRefresh === "1", "外部新增单词后总览保持当前快照");
+  await optionsPage.click(".dashboard-refresh");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "2");
+  assert(true, "点击刷新后重新读取词表并更新单词数量");
+
+  await optionsPage.click('.stat-card-action[data-vocab-status="new"]');
+  await selectDashboardWord("whenever");
+  await optionsPage.click("#dashboard-vocab-list .dashboard-vocab-delete");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "1");
+  assert(true, "新增状态操作后仍可删除选中的生词");
+  await optionsPage.screenshot({ path: "/tmp/bai-it-dashboard-vocab.png", fullPage: true });
+  assert(optionsErrors.length === 0, "总览词表交互期间控制台无错误");
 
   const modelPage = await browser.newPage();
   await modelPage.setViewport({ width: 1328, height: 708, deviceScaleFactor: 1 });
@@ -571,6 +812,7 @@ try {
   await modelPage.screenshot({ path: "/tmp/bai-it-dynamic-models.png", fullPage: true });
 
   await controlPage.evaluate(async () => {
+    await chrome.storage.sync.set({ appearance: "system" });
     await chrome.storage.local.remove("llmApiKeys");
     const data = await chrome.storage.sync.get("llm");
     if (data.llm?.providers) {

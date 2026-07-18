@@ -17,7 +17,10 @@ import {
   reviewItemDAO,
   wallpaperRecordDAO,
   pendingSentenceDAO,
+  deleteVocabRecords,
+  moveVocabRecords,
   recordVocabEncounter,
+  saveVocabWord,
 } from "../shared/db";
 
 let db: IDBDatabase;
@@ -141,6 +144,82 @@ describe("vocab CRUD", () => {
     await vocabDAO.delete(db, created.id);
     const found = await vocabDAO.getById(db, created.id);
     expect(found).toBeUndefined();
+  });
+
+  it("批量删除生词时同步清理关联语境且不影响其他单词", async () => {
+    const removed = await vocabDAO.add(db, { word: "removed", status: "new" });
+    const retained = await vocabDAO.add(db, { word: "retained", status: "mastered" });
+    await vocabContextDAO.add(db, {
+      vocab_id: removed.id,
+      sentence: "This word will be removed.",
+      context_definition: "被删除",
+      source_url: "https://example.com/removed",
+    });
+    await vocabContextDAO.add(db, {
+      vocab_id: retained.id,
+      sentence: "This word will be retained.",
+      context_definition: "被保留",
+      source_url: "https://example.com/retained",
+    });
+
+    await deleteVocabRecords(db, [removed.id]);
+
+    expect(await vocabDAO.getById(db, removed.id)).toBeUndefined();
+    expect(await vocabContextDAO.getByVocabId(db, removed.id)).toEqual([]);
+    expect(await vocabDAO.getById(db, retained.id)).toBeDefined();
+    expect(await vocabContextDAO.getByVocabId(db, retained.id)).toHaveLength(1);
+  });
+
+  it("批量移到已掌握时保留词汇详情和学习数据", async () => {
+    const created = await vocabDAO.add(db, {
+      word: "transferable",
+      status: "new",
+      phonetic: "trænsˈfɜːrəbl",
+      definition: "可转移的",
+      saved_at: 10,
+    });
+    await vocabContextDAO.add(db, {
+      vocab_id: created.id,
+      sentence: "This record is transferable.",
+      context_definition: "可转移的",
+      source_url: "https://example.com/transferable",
+    });
+
+    await moveVocabRecords(db, [created.id], "mastered");
+
+    const moved = await vocabDAO.getById(db, created.id);
+    expect(moved).toMatchObject({
+      status: "mastered",
+      phonetic: "trænsˈfɜːrəbl",
+      definition: "可转移的",
+      encounter_count: created.encounter_count,
+      first_seen_at: created.first_seen_at,
+    });
+    expect(moved?.mastered_at).toBeGreaterThan(0);
+    expect(await vocabContextDAO.getByVocabId(db, created.id)).toHaveLength(1);
+  });
+
+  it("批量移回生词时清除掌握时间并保持用户收藏状态", async () => {
+    const created = await vocabDAO.add(db, {
+      word: "returnable",
+      status: "mastered",
+      phonetic: "rɪˈtɜːnəbl",
+      definition: "可归还的",
+      mastered_at: 20,
+    });
+
+    await moveVocabRecords(db, [created.id], "new");
+
+    const moved = await vocabDAO.getById(db, created.id);
+    expect(moved).toMatchObject({
+      status: "new",
+      phonetic: "rɪˈtɜːnəbl",
+      definition: "可归还的",
+      encounter_count: created.encounter_count,
+      first_seen_at: created.first_seen_at,
+    });
+    expect(moved?.mastered_at).toBeUndefined();
+    expect(moved?.saved_at).toBeGreaterThan(0);
   });
 
   it("recordEncounter 增加遭遇次数", async () => {
@@ -1016,7 +1095,28 @@ describe("recordVocabEncounter", () => {
     expect(record.status).toBe("new");
     expect(record.encounter_count).toBe(1);
     expect(record.definition).toBe("短暂的");
+    expect(record.saved_at).toBeUndefined();
     expect(await vocabContextDAO.getByVocabId(db, record.id)).toHaveLength(1);
+  });
+
+  it("marks only an explicitly saved word as saved", async () => {
+    const discovered = await recordVocabEncounter(db, {
+      word: "method",
+      sentence: "The method works.",
+      sourceUrl: "https://example.com/discovered",
+    });
+
+    const saved = await saveVocabWord(db, {
+      word: "Method",
+      definition: "方法",
+      sentence: "The method works.",
+      sourceUrl: "https://example.com/saved",
+    });
+
+    expect(saved.id).toBe(discovered.id);
+    expect(saved.saved_at).toEqual(expect.any(Number));
+    expect(saved.encounter_count).toBe(2);
+    expect(await vocabContextDAO.getByVocabId(db, saved.id)).toHaveLength(2);
   });
 
   it("increments an existing word and records every context", async () => {
