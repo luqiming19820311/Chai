@@ -102,6 +102,7 @@
 - Vitest 单元测试 + Puppeteer 浏览器测试
 
 ## 参与贡献
+感谢 CapeAga，是在作者在基础更新的。
 
 欢迎提 Issue 和 PR。
 
