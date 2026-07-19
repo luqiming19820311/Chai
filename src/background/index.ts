@@ -18,6 +18,9 @@ import { ChunkBatchQueue } from "./batch-queue.ts";
 import { resolveTabState } from "./tab-state.ts";
 import { handleWordAnalysis } from "./word-analysis-handler.ts";
 import { handleSentenceStructureAnalysis } from "./sentence-structure-handler.ts";
+import { LatestRequest } from "./latest-request.ts";
+import { analyzeWord } from "../shared/word-analysis.ts";
+import { analyzeSentenceStructure } from "../shared/sentence-structure-analysis.ts";
 import { savePendingSentenceWithVocabulary } from "./save-sentence.ts";
 import { setWordMastery } from "../shared/mastered-words.ts";
 import { getLocalDateKey } from "../shared/local-date.ts";
@@ -184,6 +187,12 @@ const chunkQueue = new ChunkBatchQueue<ChunkResult>(
   },
   createFallbackResult,
 );
+
+const latestInteractiveRequest = new LatestRequest();
+
+function interactiveRequestKey(sender: chrome.runtime.MessageSender): string {
+  return sender.tab?.id === undefined ? "extension" : `tab:${sender.tab.id}`;
+}
 
 // ========== 统计 ==========
 
@@ -418,18 +427,27 @@ async function handleMessage(
       return setGlobalEnabled(message.enabled);
 
     case "analyzeWord": {
-      const config = await getConfig();
-      return handleWordAnalysis({
-        word: message.word,
-        lemma: message.lemma,
-        definition: message.definition,
-        sentence: message.sentence,
-      }, config);
+      return latestInteractiveRequest.run(interactiveRequestKey(sender), async signal => {
+        const config = await getConfig();
+        return handleWordAnalysis({
+          word: message.word,
+          lemma: message.lemma,
+          definition: message.definition,
+          sentence: message.sentence,
+        }, config, analyzeWord, signal);
+      });
     }
 
     case "analyzeSentenceStructure": {
-      const config = await getConfig();
-      return handleSentenceStructureAnalysis(message.sentence, config);
+      return latestInteractiveRequest.run(interactiveRequestKey(sender), async signal => {
+        const config = await getConfig();
+        return handleSentenceStructureAnalysis(
+          message.sentence,
+          config,
+          analyzeSentenceStructure,
+          signal,
+        );
+      });
     }
 
     case "addToVocab": {

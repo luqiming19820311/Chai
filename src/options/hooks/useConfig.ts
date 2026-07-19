@@ -3,6 +3,10 @@ import type { BaitConfig, LLMMultiConfig } from "../../shared/types.ts";
 import { DEFAULT_CONFIG, normalizeConfig } from "../../shared/types.ts";
 import { loadStoredConfig, saveStoredConfig } from "../../shared/config-storage.ts";
 
+export type LLMConfigUpdate =
+  | Partial<LLMMultiConfig>
+  | ((current: LLMMultiConfig) => Partial<LLMMultiConfig>);
+
 export function useConfig() {
   const [config, setConfig] = useState<BaitConfig>(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(true);
@@ -30,8 +34,9 @@ export function useConfig() {
     });
   }, []);
 
-  const updateLLM = useCallback(async (partial: Partial<LLMMultiConfig>) => {
+  const updateLLM = useCallback(async (update: LLMConfigUpdate) => {
     setConfig((prev) => {
+      const partial = typeof update === "function" ? update(prev.llm) : update;
       const llm = { ...prev.llm, ...partial };
       if (partial.providers) {
         llm.providers = { ...prev.llm.providers, ...partial.providers };

@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildModelListRequest,
   fetchProviderModels,
+  mergeModelOptions,
   parseProviderModels,
   selectAvailableModel,
+  updateModelCatalog,
 } from "../shared/provider-models.ts";
 
 describe("provider model catalog", () => {
@@ -61,6 +63,30 @@ describe("provider model catalog", () => {
       .toBe("deepseek-v4-flash");
     expect(selectAvailableModel("deepseek-v4-pro", ["deepseek-v4-flash", "deepseek-v4-pro"]))
       .toBe("deepseek-v4-pro");
+  });
+
+  it("keeps a dynamically selected model visible after the settings page remounts", () => {
+    expect(mergeModelOptions("deepseek-v4-flash", ["deepseek-chat", "deepseek-reasoner"]))
+      .toEqual(["deepseek-v4-flash", "deepseek-chat", "deepseek-reasoner"]);
+  });
+
+  it("keeps the full fetched catalog available across settings page remounts", () => {
+    const catalog = {
+      gemini: ["gemini-default"],
+      chatgpt: ["gpt-default"],
+      deepseek: ["deepseek-chat"],
+      qwen: ["qwen-default"],
+      kimi: ["kimi-default"],
+    };
+
+    const updated = updateModelCatalog(
+      catalog,
+      "deepseek",
+      ["deepseek-v4-flash", "deepseek-v4-pro"],
+    );
+
+    expect(updated.deepseek).toEqual(["deepseek-v4-flash", "deepseek-v4-pro"]);
+    expect(updated.qwen).toBe(catalog.qwen);
   });
 
   it("rejects provider failures without leaking the response body", async () => {

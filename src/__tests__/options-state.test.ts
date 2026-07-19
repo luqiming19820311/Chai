@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveOnboardingMode,
+  patchProviderConfig,
   selectActiveProvider,
   shouldAnalyzePending,
 } from "../options/logic.ts";
@@ -37,5 +38,23 @@ describe("selectActiveProvider", () => {
 
   it("preserves the current provider while config is loading", () => {
     expect(selectActiveProvider(true, "deepseek", "gemini")).toBe("gemini");
+  });
+});
+
+describe("patchProviderConfig", () => {
+  it("updates one provider without overwriting newer choices for other providers", () => {
+    const providers = {
+      gemini: { apiKey: "", model: "gemini-current" },
+      chatgpt: { apiKey: "", model: "gpt-current" },
+      deepseek: { apiKey: "deepseek-key", model: "deepseek-chat" },
+      qwen: { apiKey: "qwen-key", model: "qwen-new-choice" },
+      kimi: { apiKey: "", model: "kimi-current" },
+    };
+
+    const updated = patchProviderConfig(providers, "deepseek", { model: "deepseek-v4-flash" });
+
+    expect(updated.deepseek.model).toBe("deepseek-v4-flash");
+    expect(updated.qwen.model).toBe("qwen-new-choice");
+    expect(updated.qwen).toBe(providers.qwen);
   });
 });

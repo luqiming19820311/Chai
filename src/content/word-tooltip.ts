@@ -11,6 +11,7 @@ import type {
 } from "../shared/types.ts";
 import { createSentenceStructureAction } from "./sentence-structure-action.ts";
 import type { SentenceStructurePanelView } from "./sentence-structure-view.ts";
+import { bindWordTooltipActions } from "./word-tooltip-actions.ts";
 
 interface WordTooltipOptions {
   knownWords: Set<string>;
@@ -214,23 +215,16 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
 
   tooltip.addEventListener("mouseenter", cancelHide);
   tooltip.addEventListener("mouseleave", scheduleHide);
-  tooltip.addEventListener("mousedown", event => {
-    if ((event.target as Element).closest("button")) event.preventDefault();
-  });
-  tooltip.addEventListener("click", event => {
-    const target = event.target as Element;
-    if (target.closest(".enlearn-tooltip-audio")) {
-      playPronunciation();
-    } else if (target.closest(".enlearn-tooltip-analyze")) {
-      void toggleExplanation();
-    } else if (target.closest(".enlearn-tooltip-sentence-analyze")) {
+  const actionBinding = bindWordTooltipActions(tooltip, {
+    onInteract: cancelHide,
+    onAnalyze: () => { void toggleExplanation(); },
+    onSentenceAnalyze: () => {
       requestId += 1;
       void sentenceAction.toggle();
-    } else if (target.closest(".enlearn-pill-add")) {
-      addToVocabulary();
-    } else if (target.closest(".enlearn-pill-know")) {
-      void markMastered();
-    }
+    },
+    onAudio: playPronunciation,
+    onAdd: addToVocabulary,
+    onKnow: () => { void markMastered(); },
   });
 
   document.addEventListener("selectionchange", () => {
@@ -244,6 +238,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
   });
 
   document.addEventListener("mouseover", event => {
+    if (actionBinding.shouldIgnoreWordHover(event)) return;
     const wordElement = (event.target as Element).closest?.(".enlearn-word") as HTMLElement | null;
     if (!wordElement) return;
     const definition = wordElement.dataset.def;

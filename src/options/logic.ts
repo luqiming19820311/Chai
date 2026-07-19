@@ -1,4 +1,4 @@
-import type { ProviderKey } from "../shared/types.ts";
+import type { ProviderConfig, ProviderKey } from "../shared/types.ts";
 
 export type OnboardingMode = "example" | "pending" | "real";
 
@@ -23,4 +23,15 @@ export function selectActiveProvider(
   current: ProviderKey,
 ): ProviderKey {
   return loading ? current : configured;
+}
+
+export function patchProviderConfig(
+  providers: Record<ProviderKey, ProviderConfig>,
+  provider: ProviderKey,
+  partial: Partial<ProviderConfig>,
+): Record<ProviderKey, ProviderConfig> {
+  return {
+    ...providers,
+    [provider]: { ...providers[provider], ...partial },
+  };
 }

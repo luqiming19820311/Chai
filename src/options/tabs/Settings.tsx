@@ -1,22 +1,35 @@
 import { useState, useCallback, useEffect } from "react";
 import type { ProviderKey, LLMMultiConfig } from "../../shared/types.ts";
-import { DEFAULT_PROVIDERS, PROVIDER_META, resolveLLMConfig } from "../../shared/types.ts";
-import { chunkSentences } from "../../shared/llm-adapter.ts";
-import { fetchProviderModels, selectAvailableModel } from "../../shared/provider-models.ts";
+import { DEFAULT_PROVIDERS, resolveLLMConfig } from "../../shared/types.ts";
+import { testLLMConnection } from "../../shared/llm-connection.ts";
+import {
+  fetchProviderModels,
+  mergeModelOptions,
+  selectAvailableModel,
+  updateModelCatalog,
+  type ProviderModelCatalog,
+} from "../../shared/provider-models.ts";
 import { GlassCard } from "../components/GlassCard.tsx";
 import { PROVIDER_INFO } from "../constants.ts";
-import { selectActiveProvider } from "../logic.ts";
+import { patchProviderConfig, selectActiveProvider } from "../logic.ts";
 import { AppearanceSettings } from "../components/AppearanceSettings.tsx";
 import type { AppearancePreference } from "../../shared/appearance.ts";
+import type { LLMConfigUpdate } from "../hooks/useConfig.ts";
 
 const PROVIDER_KEYS: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
 
-const TEST_SENTENCE = "Although the project had been delayed by several unexpected issues, the team managed to deliver a working prototype on time.";
+let cachedModelCatalog: ProviderModelCatalog = {
+  gemini: [...PROVIDER_INFO.gemini.models],
+  chatgpt: [...PROVIDER_INFO.chatgpt.models],
+  deepseek: [...PROVIDER_INFO.deepseek.models],
+  qwen: [...PROVIDER_INFO.qwen.models],
+  kimi: [...PROVIDER_INFO.kimi.models],
+};
 
 interface SettingsProps {
   config: { llm: LLMMultiConfig };
   configLoading: boolean;
-  updateLLM: (partial: Partial<LLMMultiConfig>) => Promise<void>;
+  updateLLM: (update: LLMConfigUpdate) => Promise<void>;
   appearance: AppearancePreference;
   onAppearanceChange: (value: AppearancePreference) => void;
 }
@@ -33,13 +46,7 @@ export function Settings({
     gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
   });
   const [verifyError, setVerifyError] = useState<string>("");
-  const [availableModels, setAvailableModels] = useState<Record<ProviderKey, string[]>>(() => ({
-    gemini: [...PROVIDER_INFO.gemini.models],
-    chatgpt: [...PROVIDER_INFO.chatgpt.models],
-    deepseek: [...PROVIDER_INFO.deepseek.models],
-    qwen: [...PROVIDER_INFO.qwen.models],
-    kimi: [...PROVIDER_INFO.kimi.models],
-  }));
+  const [availableModels, setAvailableModels] = useState<ProviderModelCatalog>(() => cachedModelCatalog);
   const [modelCatalogStatus, setModelCatalogStatus] = useState<Record<ProviderKey, "idle" | "loading" | "ready">>({
     gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
   });
@@ -57,57 +64,61 @@ export function Settings({
   }, [updateLLM]);
 
   const handleKeyChange = useCallback((value: string) => {
-    const providers = { ...config.llm.providers };
-    providers[activeProvider] = { ...providers[activeProvider], apiKey: value };
-    updateLLM({ providers });
+    updateLLM((current) => ({
+      providers: patchProviderConfig(current.providers, activeProvider, { apiKey: value }),
+    }));
     setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "idle" }));
     setVerifyError("");
-  }, [activeProvider, config.llm.providers, updateLLM]);
+  }, [activeProvider, updateLLM]);
 
   const handleModelChange = useCallback((value: string) => {
-    const providers = { ...config.llm.providers };
-    providers[activeProvider] = { ...providers[activeProvider], model: value };
-    updateLLM({ providers });
+    updateLLM((current) => ({
+      providers: patchProviderConfig(current.providers, activeProvider, { model: value }),
+    }));
     setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "idle" }));
-  }, [activeProvider, config.llm.providers, updateLLM]);
+  }, [activeProvider, updateLLM]);
 
   const handleVerify = useCallback(async () => {
-    const pc = config.llm.providers[activeProvider] ?? DEFAULT_PROVIDERS[activeProvider];
+    const provider = activeProvider;
+    const pc = config.llm.providers[provider] ?? DEFAULT_PROVIDERS[provider];
     if (!pc.apiKey) {
       setVerifyError("请先填入 API Key");
       return;
     }
 
-    setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "checking" }));
-    setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "loading" }));
+    setVerifyStatus((prev) => ({ ...prev, [provider]: "checking" }));
+    setModelCatalogStatus((prev) => ({ ...prev, [provider]: "loading" }));
     setVerifyError("");
 
     try {
-      const models = await fetchProviderModels(activeProvider, pc.apiKey);
+      const models = await fetchProviderModels(provider, pc.apiKey);
       const selectedModel = selectAvailableModel(pc.model, models);
       const providers = {
         ...config.llm.providers,
-        [activeProvider]: { ...pc, model: selectedModel },
+        [provider]: { ...pc, model: selectedModel },
       };
-      setAvailableModels((prev) => ({ ...prev, [activeProvider]: models }));
-      setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "ready" }));
-      if (selectedModel !== pc.model) await updateLLM({ providers });
-
-      // 端到端验证：使用目录确认过的模型走完整 chunkSentences 链路
-      const llmConfig = resolveLLMConfig({
-        activeProvider,
-        providers,
+      setAvailableModels((prev) => {
+        const updated = updateModelCatalog(prev, provider, models);
+        cachedModelCatalog = updated;
+        return updated;
       });
-      const results = await chunkSentences([TEST_SENTENCE], llmConfig);
-
-      if (!results || results.length === 0 || !results[0].chunked) {
-        throw new Error("API 返回了空结果，请检查模型是否可用");
+      setModelCatalogStatus((prev) => ({ ...prev, [provider]: "ready" }));
+      if (selectedModel !== pc.model) {
+        await updateLLM((current) => ({
+          providers: patchProviderConfig(current.providers, provider, { model: selectedModel }),
+        }));
       }
 
-      setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "ok" }));
+      // 用目录确认过的模型发送最小生成请求，验证模型权限而不执行完整句子分析。
+      const llmConfig = resolveLLMConfig({
+        activeProvider: provider,
+        providers,
+      });
+      await testLLMConnection(provider, llmConfig);
+      setVerifyStatus((prev) => ({ ...prev, [provider]: "ok" }));
     } catch (err) {
-      setModelCatalogStatus((prev) => ({ ...prev, [activeProvider]: "idle" }));
-      setVerifyStatus((prev) => ({ ...prev, [activeProvider]: "error" }));
+      setModelCatalogStatus((prev) => ({ ...prev, [provider]: "idle" }));
+      setVerifyStatus((prev) => ({ ...prev, [provider]: "error" }));
       const msg = err instanceof Error ? err.message : "连接失败";
       // 友好化常见错误
       if (msg.includes("401") || msg.includes("403") || msg.includes("PERMISSION_DENIED")) {
@@ -125,7 +136,7 @@ export function Settings({
   const currentProviderConfig = config.llm.providers[activeProvider] ?? DEFAULT_PROVIDERS[activeProvider];
   const providerInfo = PROVIDER_INFO[activeProvider];
   const status = verifyStatus[activeProvider];
-  const models = availableModels[activeProvider];
+  const models = mergeModelOptions(currentProviderConfig.model, availableModels[activeProvider]);
   const catalogStatus = modelCatalogStatus[activeProvider];
 
   return (

@@ -116,6 +116,16 @@ describe("buildOpenAIRequest", () => {
     expect(headers.Authorization).toBe("Bearer sk-test-key-456");
     expect(headers["Content-Type"]).toBe("application/json");
   });
+
+  it("DeepSeek 句子分析关闭默认思考模式以减少延迟", () => {
+    const { body } = buildOpenAIRequest("test", {
+      ...openaiConfig,
+      baseUrl: "https://api.deepseek.com",
+      model: "deepseek-v4-flash",
+    });
+
+    expect(body.thinking).toEqual({ type: "disabled" });
+  });
 });
 
 // ========== 响应解析 — 正常 ==========

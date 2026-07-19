@@ -81,10 +81,11 @@ export interface GeminiRequestBody {
     temperature: number;
     responseMimeType: string;
     thinkingConfig: { thinkingBudget: number };
+    maxOutputTokens?: number;
   };
 }
 
-export function buildGeminiRequest(prompt: string, config: LLMConfig): {
+export function buildGeminiRequest(prompt: string, config: LLMConfig, maxOutputTokens?: number): {
   url: string;
   body: GeminiRequestBody;
   headers: Record<string, string>;
@@ -98,6 +99,7 @@ export function buildGeminiRequest(prompt: string, config: LLMConfig): {
       temperature: 0.1,
       responseMimeType: "application/json",
       thinkingConfig: { thinkingBudget: 0 },
+      ...(maxOutputTokens ? { maxOutputTokens } : {}),
     },
   };
 
@@ -116,9 +118,16 @@ export interface OpenAIRequestBody {
   messages: { role: string; content: string }[];
   temperature: number;
   response_format?: { type: string };
+  thinking?: { type: "disabled" };
+  max_tokens?: number;
+  max_completion_tokens?: number;
 }
 
-export function buildOpenAIRequest(prompt: string, config: LLMConfig): { url: string; body: OpenAIRequestBody; headers: Record<string, string> } {
+export function buildOpenAIRequest(
+  prompt: string,
+  config: LLMConfig,
+  maxOutputTokens?: number,
+): { url: string; body: OpenAIRequestBody; headers: Record<string, string> } {
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
   const url = `${baseUrl}/v1/chat/completions`;
 
@@ -131,6 +140,16 @@ export function buildOpenAIRequest(prompt: string, config: LLMConfig): { url: st
     temperature: 0.1,
     response_format: { type: "json_object" },
   };
+  if (/^https:\/\/api\.deepseek\.com\/?$/i.test(config.baseUrl)) {
+    body.thinking = { type: "disabled" };
+  }
+  if (maxOutputTokens) {
+    if (/^https:\/\/api\.openai\.com\/?$/i.test(config.baseUrl)) {
+      body.max_completion_tokens = maxOutputTokens;
+    } else {
+      body.max_tokens = maxOutputTokens;
+    }
+  }
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",

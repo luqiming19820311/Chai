@@ -5,6 +5,10 @@ import type {
   SentenceStructureComponent,
 } from "./types.ts";
 import { buildGeminiRequest, buildOpenAIRequest } from "./llm-adapter.ts";
+import { fetchWithTimeout } from "./llm-request.ts";
+
+const SENTENCE_STRUCTURE_TIMEOUT_MS = 25_000;
+const SENTENCE_STRUCTURE_MAX_TOKENS = 900;
 
 const VALID_ROLES = new Set<SentenceComponentRole>([
   "subject", "predicate", "object", "complement",
@@ -90,18 +94,18 @@ function parseComponent(raw: unknown): SentenceStructureComponent | null {
 export async function analyzeSentenceStructure(
   sentence: string,
   config: LLMConfig,
+  signal?: AbortSignal,
 ): Promise<SentenceStructureAnalysis> {
   const prompt = buildSentenceStructurePrompt(sentence);
   const request = config.format === "gemini"
-    ? buildGeminiRequest(prompt, config)
-    : buildOpenAIRequest(prompt, config);
-  const response = await fetch(request.url, {
+    ? buildGeminiRequest(prompt, config, SENTENCE_STRUCTURE_MAX_TOKENS)
+    : buildOpenAIRequest(prompt, config, SENTENCE_STRUCTURE_MAX_TOKENS);
+  const response = await fetchWithTimeout(request.url, {
     method: "POST",
-    headers: config.format === "gemini"
-      ? { "Content-Type": "application/json" }
-      : (request as ReturnType<typeof buildOpenAIRequest>).headers,
+    headers: request.headers,
     body: JSON.stringify(request.body),
-  });
+    signal,
+  }, SENTENCE_STRUCTURE_TIMEOUT_MS);
   if (!response.ok) throw new Error(`句型分析请求失败 (${response.status})`);
   const data = await response.json();
   return parseSentenceStructureJson(extractResponseText(data, config.format));

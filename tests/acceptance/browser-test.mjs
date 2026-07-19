@@ -113,8 +113,9 @@ try {
   });
   assert(true, "标注词悬浮后显示中文释义");
 
-  const uniqueWord = await contentPage.$('.enlearn-word[data-word="unique"]');
-  await uniqueWord?.hover();
+  await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
   await contentPage.waitForFunction(() => {
     const tooltip = document.querySelector(".enlearn-tooltip");
     return tooltip && getComputedStyle(tooltip).display !== "none" &&
@@ -195,7 +196,9 @@ try {
       "and it somehow kept fighting like nothing happened");
   assert(true, "社交网站选区含元数据和多句时自动提取当前单词所在句");
   await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => button.click());
-  await uniqueWord?.hover();
+  await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
   await contentPage.waitForFunction(() =>
     document.querySelector(".enlearn-tooltip-name")?.textContent === "unique");
 
@@ -253,10 +256,120 @@ try {
   });
   assert(true, "切换单词会丢弃旧讲解并恢复收起态");
 
-  await uniqueWord?.hover();
+  await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => {
+    button.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      pointerId: 77,
+      pointerType: "mouse",
+    }));
+    document.querySelector('.enlearn-word[data-word="uses"]')?.dispatchEvent(
+      new MouseEvent("mouseover", { bubbles: true }),
+    );
+    button.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      button: 0,
+      pointerId: 77,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest" &&
+    Boolean(document.querySelector(".enlearn-sentence-structure-panel")));
+  assert(true, "按钮覆盖其他标注词时，完整指针序列不会把句型分析切到下层单词");
+  await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => button.click());
+
+  await contentPage.$eval(".enlearn-tooltip-analyze", button => {
+    button.dispatchEvent(new PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      pointerId: 78,
+      pointerType: "mouse",
+    }));
+    document.querySelector('.enlearn-word[data-word="uses"]')?.dispatchEvent(
+      new MouseEvent("mouseover", { bubbles: true }),
+    );
+    button.dispatchEvent(new PointerEvent("pointerup", {
+      bubbles: true,
+      button: 0,
+      pointerId: 78,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest" &&
+    Boolean(document.querySelector(".enlearn-tooltip-explanation")));
+  assert(true, "按钮覆盖其他标注词时，完整指针序列不会把拆词切到下层单词");
+  await contentPage.$eval(".enlearn-tooltip-analyze", button => button.click());
+
+  await contentPage.click(".enlearn-tooltip-sentence-analyze");
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest" &&
+    Boolean(document.querySelector(".enlearn-sentence-structure-panel")));
+  assert(true, "真实鼠标的 pointerdown、pointerup、click 全序列只触发一次句型分析");
+  await contentPage.click(".enlearn-tooltip-sentence-analyze");
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed");
+
+  await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => {
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      button: 0,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback" &&
+    Boolean(document.querySelector(".enlearn-sentence-structure-panel")));
+  assert(true, "动态页面即使 click 丢失，完整指针序列也会启动句型分析");
+  await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => {
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      button: 0,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed");
+
+  await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
+    word.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true,
+      clientX: 100,
+      clientY: 100,
+      pointerType: "mouse",
+    }));
+    word.dispatchEvent(new MouseEvent("mouseover", {
+      bubbles: true,
+      clientX: 100,
+      clientY: 100,
+    }));
+  });
   await contentPage.waitForFunction(() =>
     document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
     document.querySelector(".enlearn-tooltip-name")?.textContent === "unique");
+  await contentPage.$eval(".enlearn-tooltip-analyze", button => {
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      button: 0,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback");
+  assert(true, "动态页面即使 click 丢失，完整指针序列也会启动拆词");
+  await contentPage.$eval(".enlearn-tooltip-analyze", button => {
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      button: 0,
+      pointerType: "mouse",
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed");
   await contentPage.click(".enlearn-tooltip-analyze");
   await contentPage.waitForFunction(() =>
     document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback");
@@ -814,6 +927,19 @@ try {
   assert(
     await modelPage.$eval(".settings-select", select => select.value) === "deepseek-v4-flash",
     "旧模型不可用时自动切换到最新可用模型",
+  );
+  await modelPage.evaluate(() => { window.location.hash = "dashboard"; });
+  await modelPage.waitForSelector(".stat-card");
+  await modelPage.evaluate(() => { window.location.hash = "settings"; });
+  await modelPage.waitForSelector(".settings-select");
+  assert(
+    await modelPage.$eval(".settings-select", select => select.value) === "deepseek-v4-flash",
+    "离开再进入设置页仍显示已保存的动态模型",
+  );
+  assert(
+    await modelPage.$$eval(".settings-select option", options => options.map(option => option.value).join(",")) ===
+      "deepseek-v4-flash,deepseek-v4-pro",
+    "离开再进入设置页仍保留完整动态模型目录",
   );
   await modelPage.screenshot({ path: "/tmp/bai-it-dynamic-models.png", fullPage: true });
 

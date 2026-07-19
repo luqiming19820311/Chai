@@ -6,12 +6,13 @@ import {
 } from "../shared/types.ts";
 import { analyzeWord, type WordAnalysisInput } from "../shared/word-analysis.ts";
 
-type AnalyzeWord = (input: WordAnalysisInput, config: LLMConfig) => Promise<string>;
+type AnalyzeWord = (input: WordAnalysisInput, config: LLMConfig, signal?: AbortSignal) => Promise<string>;
 
 export async function handleWordAnalysis(
   input: WordAnalysisInput,
   config: BaitConfig,
   analyze: AnalyzeWord = analyzeWord,
+  signal?: AbortSignal,
 ): Promise<WordAnalysisResponse> {
   const llmConfig = resolveLLMConfig(config.llm);
   if (!llmConfig.apiKey) {
@@ -19,7 +20,7 @@ export async function handleWordAnalysis(
   }
 
   try {
-    const explanation = await analyze(input, llmConfig);
+    const explanation = await analyze(input, llmConfig, signal);
     return { ok: true, explanation };
   } catch {
     return { ok: false, reason: "request_failed" };

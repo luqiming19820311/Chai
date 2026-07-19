@@ -61,6 +61,10 @@ export function shouldScheduleTooltipHide(
   return mode === "collapsed" && !hasSentencePanel;
 }
 
+export function isTooltipActionTarget(target: Element): boolean {
+  return Boolean(target.closest("button"));
+}
+
 export function shouldApplyWordExplanation(
   activeRequestId: number,
   responseRequestId: number,

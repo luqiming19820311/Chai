@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildWordTooltipMarkup,
   getWordExplanationCacheKey,
+  isTooltipActionTarget,
   shouldScheduleTooltipHide,
   shouldApplyWordExplanation,
 } from "../content/word-tooltip-view.ts";
@@ -72,6 +73,14 @@ describe("buildWordTooltipMarkup", () => {
 });
 
 describe("word tooltip request helpers", () => {
+  it("把 Tooltip 按钮识别为需要取消隐藏计时的操作目标", () => {
+    const buttonTarget = { closest: (selector: string) => selector === "button" ? {} : null } as Element;
+    const textTarget = { closest: () => null } as unknown as Element;
+
+    expect(isTooltipActionTarget(buttonTarget)).toBe(true);
+    expect(isTooltipActionTarget(textTarget)).toBe(false);
+  });
+
   it("仅收起态允许 hover 离开自动隐藏", () => {
     expect(shouldScheduleTooltipHide("collapsed", false)).toBe(true);
     expect(shouldScheduleTooltipHide("loading", false)).toBe(false);

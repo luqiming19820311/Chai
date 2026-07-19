@@ -40,10 +40,10 @@ describe("buildWordAnalysisPrompt", () => {
     expect(prompt).toContain(input.sentence);
   });
 
-  it("要求输出当前语境优先的 3–5 句中文短讲解", () => {
+  it("要求输出当前语境优先的 2–3 句中文短讲解", () => {
     const prompt = buildWordAnalysisPrompt(input);
 
-    expect(prompt).toContain("3–5 句");
+    expect(prompt).toContain("2–3 句");
     expect(prompt).toContain("当前句子中的具体含义");
     expect(prompt).toContain('"explanation"');
   });
@@ -64,19 +64,26 @@ describe("parseWordAnalysisJson", () => {
 
 describe("analyzeWord", () => {
   it("解析 Gemini 响应", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: '{"explanation":"Gemini 讲解。"}' }] } }],
-    }), { status: 200 })));
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
 
     await expect(analyzeWord(input, geminiConfig)).resolves.toBe("Gemini 讲解。");
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key");
+    expect(JSON.parse(String(init.body)).generationConfig.maxOutputTokens).toBe(320);
   });
 
   it("解析 OpenAI-compatible 响应", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       choices: [{ message: { content: '{"explanation":"OpenAI 讲解。"}' } }],
-    }), { status: 200 })));
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
 
     await expect(analyzeWord(input, openaiConfig)).resolves.toBe("OpenAI 讲解。");
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).max_tokens).toBe(320);
   });
 
   it("对空响应和 HTTP 失败抛出标准错误", async () => {
@@ -85,5 +92,17 @@ describe("analyzeWord", () => {
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("denied", { status: 429 })));
     await expect(analyzeWord(input, openaiConfig)).rejects.toThrow("单词讲解请求失败 (429)");
+  });
+
+  it("切换分析目标时允许调用方中止请求", async () => {
+    const caller = new AbortController();
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })));
+
+    const request = analyzeWord(input, openaiConfig, caller.signal);
+    caller.abort();
+
+    await expect(request).rejects.toMatchObject({ name: "AbortError" });
   });
 });

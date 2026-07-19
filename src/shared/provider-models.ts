@@ -6,6 +6,8 @@ export interface ModelListRequest {
   headers: Record<string, string>;
 }
 
+export type ProviderModelCatalog = Record<ProviderKey, string[]>;
+
 interface GeminiModel {
   name?: string;
   supportedGenerationMethods?: string[];
@@ -76,6 +78,18 @@ export function parseProviderModels(provider: ProviderKey, data: unknown): strin
 
 export function selectAvailableModel(current: string, models: string[]): string {
   return models.includes(current) ? current : (models[0] ?? current);
+}
+
+export function mergeModelOptions(current: string, models: string[]): string[] {
+  return unique(current ? [current, ...models] : models);
+}
+
+export function updateModelCatalog(
+  catalog: ProviderModelCatalog,
+  provider: ProviderKey,
+  models: string[],
+): ProviderModelCatalog {
+  return { ...catalog, [provider]: models };
 }
 
 export async function fetchProviderModels(

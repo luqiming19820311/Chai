@@ -73,21 +73,28 @@ describe("parseSentenceStructureJson", () => {
 
 describe("analyzeSentenceStructure", () => {
   it("解析 Gemini 响应", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: validJson }] } }],
-    }), { status: 200 })));
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
 
     await expect(analyzeSentenceStructure(sentence, geminiConfig))
       .resolves.toMatchObject({ structure: expect.stringContaining("主语") });
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key");
+    expect(JSON.parse(String(init.body)).generationConfig.maxOutputTokens).toBe(900);
   });
 
   it("解析 OpenAI-compatible 响应", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       choices: [{ message: { content: validJson } }],
-    }), { status: 200 })));
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
 
     await expect(analyzeSentenceStructure(sentence, openaiConfig))
       .resolves.toMatchObject({ translation: expect.stringContaining("Monogram") });
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).max_tokens).toBe(900);
   });
 
   it("对空响应和 HTTP 失败抛出标准错误", async () => {
@@ -96,5 +103,17 @@ describe("analyzeSentenceStructure", () => {
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("denied", { status: 429 })));
     await expect(analyzeSentenceStructure(sentence, openaiConfig)).rejects.toThrow("句型分析请求失败 (429)");
+  });
+
+  it("切换分析目标时允许调用方中止请求", async () => {
+    const caller = new AbortController();
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    })));
+
+    const request = analyzeSentenceStructure(sentence, openaiConfig, caller.signal);
+    caller.abort();
+
+    await expect(request).rejects.toMatchObject({ name: "AbortError" });
   });
 });
