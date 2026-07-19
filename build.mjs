@@ -26,6 +26,13 @@ function copyStaticFiles() {
   // CSS 文件
   cpSync("options.css", "dist/options.css");
 
+  // 运行时按需加载的离线词典数据
+  mkdirSync("dist/data", { recursive: true });
+  cpSync("data/dict-ecdict.json", "dist/data/dict-ecdict.json");
+  cpSync("data/lemma-map.json", "dist/data/lemma-map.json");
+  cpSync("data/vocab-levels.json", "dist/data/vocab-levels.json");
+  cpSync("data/word-phonetics.json", "dist/data/word-phonetics.json");
+
   // 图标
   mkdirSync("dist/icons", { recursive: true });
   cpSync("icons", "dist/icons", { recursive: true });

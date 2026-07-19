@@ -27,7 +27,7 @@ export function buildWordTooltipMarkup(view: WordTooltipViewModel): string {
     '<button class="enlearn-tooltip-pill enlearn-pill-know" type="button">掌握了</button>',
   ].join("");
   const mainActions = isExpanded ? "" : actions;
-  const analyzeLabel = view.mode !== "collapsed" ? "收起 ▴" : "掰词 ▾";
+  const analyzeLabel = view.mode !== "collapsed" ? "收起 ▴" : "拆词 ▾";
   const sentenceLabel = view.sentencePanel ? "收起 ▴" : "句型分析";
   const top = [
     `<span class="enlearn-tooltip-name">${escapeHtml(view.displayedWord)}</span>`,
@@ -76,7 +76,7 @@ export function shouldApplyWordExplanation(
 
 function buildExplanation(view: WordTooltipViewModel): string {
   if (view.mode === "loading") {
-    return '<div class="enlearn-tooltip-explanation enlearn-tooltip-loading" aria-live="polite">正在掰开这个词…</div>';
+    return '<div class="enlearn-tooltip-explanation enlearn-tooltip-loading" aria-live="polite">正在拆开这个词…</div>';
   }
 
   if (view.mode === "fallback") {

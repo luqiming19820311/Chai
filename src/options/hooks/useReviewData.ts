@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { VocabRecord } from "../../shared/types.ts";
 import { deleteVocabRecords, vocabDAO } from "../../shared/db.ts";
 import { groupDailyReviewVocab } from "../daily-review-vocab.ts";
-import { fillMissingWordDetails } from "../word-details.ts";
+import { fillMissingWordDetails, initializeWordDetails } from "../word-details.ts";
+import { syncKnownWordsStorage } from "../../shared/mastered-words.ts";
 
 export interface ReviewSnapshot {
   newWords: VocabRecord[];
@@ -25,6 +26,7 @@ export function useReviewData(db: IDBDatabase | null): ReviewData {
     if (!db) return false;
 
     try {
+      await initializeWordDetails();
       const records = (await vocabDAO.getAll(db)).map(fillMissingWordDetails);
       setData({ ...groupDailyReviewVocab(records), loading: false });
       return true;
@@ -42,6 +44,7 @@ export function useReviewData(db: IDBDatabase | null): ReviewData {
     if (!db || ids.length === 0) return false;
     try {
       await deleteVocabRecords(db, ids);
+      await syncKnownWordsStorage(db, chrome.storage.local);
       return load();
     } catch (error) {
       console.error("Failed to delete daily review vocabulary", error);

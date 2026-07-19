@@ -1,17 +1,43 @@
-import dictEntries from "../../data/dict-ecdict.json";
-import lemmaEntries from "../../data/lemma-map.json";
-import phoneticEntries from "../../data/word-phonetics.json";
 import type { VocabRecord } from "../shared/types.ts";
-import { getStemCandidates } from "../shared/vocab.ts";
+import { getStemCandidates, loadLemmaMap } from "../shared/vocab.ts";
+import { loadExtensionJson } from "../shared/extension-data.ts";
 
 export interface WordDetails {
   phonetic?: string;
   definition?: string;
 }
 
-const dictionary = dictEntries as Record<string, string>;
-const lemmas = lemmaEntries as Record<string, string>;
-const phonetics = phoneticEntries as Record<string, string>;
+type WordDataLoader = (path: string) => Promise<unknown>;
+
+let dictionary: Record<string, string> = {};
+let lemmas: Record<string, string> = {};
+let phonetics: Record<string, string> = {};
+let initialization: Promise<void> | null = null;
+
+export function initializeWordDetails(
+  load: WordDataLoader = path => loadExtensionJson(path),
+): Promise<void> {
+  if (!initialization) {
+    initialization = Promise.all([
+      load("data/dict-ecdict.json"),
+      load("data/lemma-map.json"),
+      load("data/word-phonetics.json"),
+    ]).then(([nextDictionary, nextLemmas, nextPhonetics]) => {
+      dictionary = nextDictionary as Record<string, string>;
+      lemmas = nextLemmas as Record<string, string>;
+      phonetics = nextPhonetics as Record<string, string>;
+      loadLemmaMap(lemmas);
+    });
+  }
+  return initialization;
+}
+
+export function resetWordDetailsForTests(): void {
+  dictionary = {};
+  lemmas = {};
+  phonetics = {};
+  initialization = null;
+}
 
 function detailCandidates(word: string): string[] {
   const lower = word.trim().toLowerCase();

@@ -23,7 +23,7 @@ No actionable P0, P1, or P2 differences remain.
 
 - Fonts and typography: Dashboard statistic numbers declare `Microsoft YaHei`, `微软雅黑`, then `sans-serif`; existing typography elsewhere is unchanged.
 - Spacing and layout rhythm: removing the annotated regions closes the vacated space without changing navigation, vocabulary card sizing, or content-grid alignment.
-- Colors and visual tokens: existing dark glass surfaces, red accents, borders, and opacity tokens are preserved.
+- Colors and visual tokens: existing dark glass surfaces, green accents, borders, and opacity tokens are preserved.
 - Image quality and asset fidelity: no image or icon asset changed or required replacement.
 - Copy and content: removed copy no longer appears; retained Daily Review and vocabulary copy remains unchanged.
 

@@ -1,5 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { vocabDAO } from "../../shared/db.ts";
+import {
+  replaceKnownWords,
+  setWordMastery,
+} from "../../shared/mastered-words.ts";
 
 interface MasteredWordsContextValue {
   masteredWords: Set<string>;
@@ -21,11 +24,19 @@ export function useMasteredWordsProvider(db: IDBDatabase | null) {
   // Load from chrome.storage.local on mount
   useEffect(() => {
     chrome.storage.local.get({ knownWords: [] }, (result) => {
-      const words = result.knownWords as string[];
-      if (words.length > 0) {
-        setMasteredWords(new Set(words.map((w) => w.toLowerCase())));
-      }
+      const next = new Set<string>();
+      replaceKnownWords(next, result.knownWords);
+      setMasteredWords(next);
     });
+
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if (!changes.knownWords) return;
+      const next = new Set<string>();
+      replaceKnownWords(next, changes.knownWords.newValue);
+      setMasteredWords(next);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
 
   const toggleMastered = useCallback(
@@ -42,20 +53,10 @@ export function useMasteredWordsProvider(db: IDBDatabase | null) {
       }
 
       setMasteredWords(next);
-      chrome.storage.local.set({ knownWords: [...next] });
-
-      // Sync to IndexedDB if available
-      if (db) {
-        vocabDAO.getByWord(db, lower).then((record) => {
-          if (record) {
-            if (wasMastered) {
-              vocabDAO.update(db, record.id, { status: "new", mastered_at: undefined });
-            } else {
-              vocabDAO.markMastered(db, record.id);
-            }
-          }
-        });
-      }
+      if (!db) return;
+      void setWordMastery(db, chrome.storage.local, lower, !wasMastered)
+        .then(setMasteredWords)
+        .catch(() => setMasteredWords(current));
     },
     [db]
   );

@@ -3,23 +3,23 @@ import type { BaitConfig, VocabLevel } from "../shared/types.ts";
 export const ASSIST_MODES = [
   {
     key: "low",
-    label: "少掰",
+    label: "少拆",
     level: 1,
-    hint: "只掰长难句，简单句不动",
+    hint: "只拆长难句，简单句不动",
     config: { chunkGranularity: "coarse", scanThreshold: "long", sensitivity: 5 },
   },
   {
     key: "medium",
     label: "适中",
     level: 3,
-    hint: "复杂句自动掰，简单句不打扰",
+    hint: "复杂句自动拆，简单句不打扰",
     config: { chunkGranularity: "medium", scanThreshold: "medium", sensitivity: 3 },
   },
   {
     key: "high",
-    label: "多掰",
+    label: "多拆",
     level: 5,
-    hint: "尽量都掰开",
+    hint: "尽量都拆开",
     config: { chunkGranularity: "fine", scanThreshold: "short", sensitivity: 1 },
   },
 ] as const satisfies ReadonlyArray<{
@@ -41,7 +41,7 @@ export function configToAssistMode(sensitivity: number): AssistModeKey {
 export const DISPLAY_MODES = {
   structure: {
     label: "详细",
-    description: "掰成段，缩进显示主从关系",
+    description: "拆成段，缩进显示主从关系",
     intensity: 5,
     html: [
       '<span class="line line-main">She finished the project</span>',

@@ -18,6 +18,9 @@ import { ChunkBatchQueue } from "./batch-queue.ts";
 import { resolveTabState } from "./tab-state.ts";
 import { handleWordAnalysis } from "./word-analysis-handler.ts";
 import { handleSentenceStructureAnalysis } from "./sentence-structure-handler.ts";
+import { savePendingSentenceWithVocabulary } from "./save-sentence.ts";
+import { setWordMastery } from "../shared/mastered-words.ts";
+import { getLocalDateKey } from "../shared/local-date.ts";
 import {
   openDB as openDataDB,
   pendingSentenceDAO,
@@ -185,7 +188,7 @@ const chunkQueue = new ChunkBatchQueue<ChunkResult>(
 // ========== 统计 ==========
 
 async function updateDailyStats(chunkedCount: number): Promise<void> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
   const data = await chrome.storage.local.get({ statsDate: "", todayChunked: 0 });
   if (data.statsDate !== today) {
     await chrome.storage.local.set({ statsDate: today, todayChunked: chunkedCount });
@@ -442,38 +445,21 @@ async function handleMessage(
 
     case "markMastered": {
       const db = await getDB();
-      const word = message.word.trim().toLowerCase();
-      const existing = await vocabDAO.getByWord(db, word);
-      if (existing) {
-        await vocabDAO.markMastered(db, existing.id);
-      } else {
-        await vocabDAO.add(db, {
-          word,
-          status: "mastered",
-          mastered_at: Date.now(),
-        });
-      }
+      await setWordMastery(db, chrome.storage.local, message.word, true);
       return { ok: true };
     }
 
     case "saveSentence": {
       try {
         const db = await getDB();
-        const record = await pendingSentenceDAO.add(db, {
+        const saved = await savePendingSentenceWithVocabulary(db, {
           text: message.text,
           source_url: message.source_url,
           source_hostname: message.source_hostname,
           manual: message.manual,
           new_words: message.new_words,
         });
-        for (const word of message.new_words) {
-          await recordVocabEncounter(db, {
-            word,
-            sentence: message.text,
-            sourceUrl: message.source_url,
-          });
-        }
-        return { ok: true, saved: record !== null };
+        return { ok: true, saved };
       } catch {
         return { ok: true, saved: false };
       }

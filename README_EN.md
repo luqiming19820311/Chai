@@ -1,10 +1,10 @@
 [中文](./README.md)
 
-# 掰it (bai-it)
+# Chai / 拆
 
 **English too long? Break it.**
 
-掰it is a Chrome extension that breaks down long English sentences into digestible chunks and highlights vocabulary — right on the webpage you're reading.
+Chai is a Chrome extension that breaks down long English sentences into digestible chunks and highlights vocabulary — right on the webpage you're reading.
 
 No signup, no login, no backend. Your data stays in your browser.
 
@@ -14,7 +14,7 @@ No signup, no login, no backend. Your data stays in your browser.
 
 ### Auto Sentence Chunking
 
-Open any English webpage and 掰it automatically breaks complex sentences into readable segments with indentation that shows clause relationships. Works on Twitter, Reddit, Medium, Substack — everywhere.
+Open any English webpage and Chai automatically breaks complex sentences into readable segments with indentation that shows clause relationships. Works on Twitter, Reddit, Medium, Substack — everywhere.
 
 ### Vocabulary Highlighting
 
@@ -34,12 +34,11 @@ Add an LLM API key (Gemini, OpenAI, DeepSeek, etc.) and manual breaks upgrade to
 
 ### Learning Dashboard
 
-Built-in management page with four tabs:
+Built-in management page with three tabs:
 
-- **Overview**: Weekly stats — sentences broken, words encountered, words mastered
-- **Daily Review**: One sentence per day. Tap where you think it should break, then compare with the AI's answer. Builds intuition, no scores, no streaks
-- **Sentence Collection**: All your broken sentences, organized by pattern type
-- **Settings**: API key configuration, chunking intensity
+- **Overview**: Review and manage saved and mastered vocabulary
+- **Daily Review**: Review words saved or mastered today
+- **Settings**: Configure providers, models, API keys, and appearance
 
 ## Installation
 
@@ -47,7 +46,15 @@ Built-in management page with four tabs:
 
 > Coming soon.
 
-### Manual Installation (Developers)
+### Install from GitHub Release
+
+1. Download `Chai.zip` from [Releases](https://github.com/luqiming19820311/Chai/releases)
+2. Extract it to a folder
+3. Open Chrome → `chrome://extensions/`
+4. Enable "Developer mode" and click "Load unpacked"
+5. Select the extracted folder
+
+### Build from Source
 
 1. Clone this repository
 2. Install dependencies and build:

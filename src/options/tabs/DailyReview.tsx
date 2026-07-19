@@ -4,7 +4,6 @@ import { useReviewData } from "../hooks/useReviewData.ts";
 
 interface DailyReviewProps {
   db: IDBDatabase | null;
-  isExample: boolean;
 }
 
 interface ReviewColumnProps {

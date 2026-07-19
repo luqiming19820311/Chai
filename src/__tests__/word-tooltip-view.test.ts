@@ -15,12 +15,12 @@ const baseView = {
 } as const;
 
 describe("buildWordTooltipMarkup", () => {
-  it("收起态显示掰词、生词和掌握按钮，不显示讲解区", () => {
+  it("收起态显示拆词、生词和掌握按钮，不显示讲解区", () => {
     const html = buildWordTooltipMarkup({ ...baseView, mode: "collapsed" });
 
-    expect(html).toContain("掰词");
+    expect(html).toContain("拆词");
     expect(html).toContain("句型分析");
-    expect(html.indexOf("掰词")).toBeLessThan(html.indexOf("句型分析"));
+    expect(html.indexOf("拆词")).toBeLessThan(html.indexOf("句型分析"));
     expect(html).toContain("+ 生词");
     expect(html).toContain("掌握了");
     expect(html).not.toContain("enlearn-tooltip-status");
@@ -45,7 +45,7 @@ describe("buildWordTooltipMarkup", () => {
     const html = buildWordTooltipMarkup({ ...baseView, mode: "loading" });
 
     expect(html).toContain("constellation");
-    expect(html).toContain("正在掰开这个词");
+    expect(html).toContain("正在拆开这个词");
     expect(html).toContain("收起");
   });
 

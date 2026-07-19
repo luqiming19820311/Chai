@@ -8,7 +8,7 @@ interface OnboardingBannerProps {
 const TEXTS: Record<string, string> = {
   browse: "以下是示例数据。去浏览几篇英文网页，你的学习数据就会出现在这里。",
   api: "以下是示例数据。配置 API 后，你的难句将获得句型分析和结构化复习。",
-  "browse-with-api": "以下是示例数据。去浏览几篇英文网页，掰it 会自动分析你的难句。",
+  "browse-with-api": "以下是示例数据。去浏览几篇英文网页，拆 会自动分析你的难句。",
 };
 
 export function OnboardingBanner({ variant, onGoToSettings }: OnboardingBannerProps) {

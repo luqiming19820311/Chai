@@ -62,10 +62,11 @@ describe("buildChunkPrompt", () => {
 // ========== Gemini 请求格式 ==========
 
 describe("buildGeminiRequest", () => {
-  it("URL 包含模型名和 API key", () => {
-    const { url } = buildGeminiRequest("test prompt", geminiConfig);
+  it("URL 只包含模型名，API key 放在请求头", () => {
+    const { url, headers } = buildGeminiRequest("test prompt", geminiConfig);
     expect(url).toContain("gemini-2.0-flash");
-    expect(url).toContain("key=test-key-123");
+    expect(url).not.toContain("test-key-123");
+    expect(headers["x-goog-api-key"]).toBe("test-key-123");
   });
 
   it("请求体符合 Gemini API schema", () => {

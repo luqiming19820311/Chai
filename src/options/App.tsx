@@ -33,7 +33,6 @@ export function App() {
 
   // Per-tab isExample — 只要有采集到的数据就不是示例
   const dashboardIsExample = onboarding.mode === "example";
-  const reviewIsExample = onboarding.mode === "example";
 
   const masteredWordsValue = useMasteredWordsProvider(db);
 
@@ -75,7 +74,7 @@ export function App() {
               )}
             </div>
             <div className={`tab-panel ${activeTab === "review" ? "active" : ""}`}>
-              {activeTab === "review" && <DailyReview key={tabKey} db={db} isExample={reviewIsExample} />}
+              {activeTab === "review" && <DailyReview key={tabKey} db={db} />}
             </div>
             <div className={`tab-panel ${activeTab === "settings" ? "active" : ""}`}>
               {activeTab === "settings" && (

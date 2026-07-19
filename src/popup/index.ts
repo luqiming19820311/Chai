@@ -36,13 +36,13 @@ function sendMessage(message: Message): Promise<unknown> {
 
 function renderGlobalState(): void {
   body.classList.toggle("is-disabled", !globalEnabled);
-  headerPower.setAttribute("aria-label", globalEnabled ? "关闭掰it" : "启动掰it");
+  headerPower.setAttribute("aria-label", globalEnabled ? "关闭拆" : "启动拆");
 }
 
 function renderPageState(): void {
   actionButton.classList.toggle("is-on", isChunking);
   actionButton.classList.toggle("is-off", !isChunking);
-  actionText.textContent = isChunking ? "显示原文" : "掰it";
+  actionText.textContent = isChunking ? "显示原文" : "拆";
   actionButton.disabled = !siteEnabled;
   siteToggle.checked = siteEnabled;
 }

@@ -10,7 +10,7 @@ export const WORD_TOOLTIP_STYLES = `
   --enlearn-tooltip-line: rgba(255,255,255,0.1);
   --enlearn-tooltip-surface: rgba(255,255,255,0.04);
   --enlearn-tooltip-blue: #60a5fa;
-  --enlearn-tooltip-red: #f87171;
+  --enlearn-tooltip-accent: #34c97a;
   --enlearn-tooltip-green: #4ade80;
   position: fixed;
   display: none;
@@ -38,7 +38,7 @@ export const WORD_TOOLTIP_STYLES = `
   --enlearn-tooltip-line: rgba(63,43,43,0.13);
   --enlearn-tooltip-surface: rgba(63,43,43,0.055);
   --enlearn-tooltip-blue: #2563eb;
-  --enlearn-tooltip-red: #d83e49;
+  --enlearn-tooltip-accent: #0a8f4d;
   --enlearn-tooltip-green: #16834a;
   box-shadow: 0 4px 18px rgba(53,33,33,0.18);
 }
@@ -109,18 +109,18 @@ export const WORD_TOOLTIP_STYLES = `
 .enlearn-tooltip-analyze:hover,
 .enlearn-tooltip-analyze:focus-visible,
 .enlearn-tooltip-sentence-analyze:hover,
-.enlearn-tooltip-sentence-analyze:focus-visible { color: var(--enlearn-tooltip-red); }
+.enlearn-tooltip-sentence-analyze:focus-visible { color: var(--enlearn-tooltip-accent); }
 
 .enlearn-tooltip-sentence-analyze {
   padding: 1px 7px;
-  border: 1px solid rgba(248,113,113,0.22);
+  border: 1px solid rgba(52,201,122,0.22);
   border-radius: 9px;
 }
 
 .enlearn-tooltip-explanation {
   margin-top: 12px;
   padding: 3px 8px 3px 14px;
-  border-left: 3px solid #fb5c69;
+  border-left: 3px solid #16a563;
   color: var(--enlearn-tooltip-strong);
   font-size: 14px;
   line-height: 1.7;
@@ -163,7 +163,7 @@ export const WORD_TOOLTIP_STYLES = `
 .enlearn-sentence-fallback {
   margin-top: 12px;
   padding: 5px 8px 5px 14px;
-  border-left: 3px solid #fb5c69;
+  border-left: 3px solid #16a563;
   color: var(--enlearn-tooltip-muted);
   line-height: 1.6;
 }
@@ -184,7 +184,7 @@ export const WORD_TOOLTIP_STYLES = `
 .enlearn-sentence-section { margin-top: 13px; }
 .enlearn-sentence-heading {
   margin-bottom: 6px;
-  color: var(--enlearn-tooltip-red);
+  color: var(--enlearn-tooltip-accent);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -231,8 +231,8 @@ export const WORD_TOOLTIP_STYLES = `
 }
 .enlearn-sentence-translation {
   padding: 8px 10px;
-  border-left: 3px solid #fb5c69;
-  background: rgba(248,113,113,0.045);
+  border-left: 3px solid #16a563;
+  background: rgba(52,201,122,0.045);
   line-height: 1.65;
 }
 

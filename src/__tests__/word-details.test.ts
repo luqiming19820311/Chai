@@ -1,6 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VocabRecord } from "../shared/types.ts";
-import { fillMissingWordDetails, lookupWordDetails } from "../options/word-details.ts";
+import {
+  fillMissingWordDetails,
+  initializeWordDetails,
+  lookupWordDetails,
+  resetWordDetailsForTests,
+} from "../options/word-details.ts";
+
+beforeEach(async () => {
+  resetWordDetailsForTests();
+  const load = vi.fn(async (path: string) => {
+    if (path.endsWith("dict-ecdict.json")) {
+      return { break: "v. 打破", happen: "vi. 发生" };
+    }
+    if (path.endsWith("lemma-map.json")) return { happening: "happen" };
+    if (path.endsWith("word-phonetics.json")) {
+      return { break: "breik", happening: "ˈhæpәniŋ", happen: "ˈhæpən" };
+    }
+    throw new Error(`Unexpected path: ${path}`);
+  });
+  await initializeWordDetails(load);
+});
 
 function record(overrides: Partial<VocabRecord> = {}): VocabRecord {
   return {

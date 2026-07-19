@@ -1,10 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { VocabRecord } from "../shared/types.ts";
 import {
   removeDashboardVocab,
   summarizeDashboardVocab,
   summarizeEnrichedDashboardVocab,
 } from "../options/dashboard-vocab.ts";
+import {
+  initializeWordDetails,
+  resetWordDetailsForTests,
+} from "../options/word-details.ts";
+
+beforeEach(async () => {
+  resetWordDetailsForTests();
+  await initializeWordDetails(async path => {
+    if (path.endsWith("dict-ecdict.json")) return { break: "v. 打破" };
+    if (path.endsWith("lemma-map.json")) return {};
+    if (path.endsWith("word-phonetics.json")) return { break: "breik" };
+    throw new Error(`Unexpected path: ${path}`);
+  });
+});
 
 function vocab(
   word: string,

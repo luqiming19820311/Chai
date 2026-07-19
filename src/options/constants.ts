@@ -13,7 +13,7 @@ export const PROVIDER_INFO: Record<
   chatgpt: {
     label: "ChatGPT",
     models: ["gpt-4.1-mini", "gpt-5-nano", "gpt-5-mini"],
-    hint: "4.1-mini 结构化输出稳定，适合掰句分析。nano 更便宜但质量略低。",
+    hint: "4.1-mini 结构化输出稳定，适合拆句分析。nano 更便宜但质量略低。",
   },
   deepseek: {
     label: "DeepSeek",

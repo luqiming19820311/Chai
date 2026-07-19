@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 从 ECDICT 原始 CSV 构建掰it 词典数据
+ * 从 ECDICT 原始 CSV 构建拆 词典数据
  *
  * 输入：/tmp/ecdict.csv（从 github.com/skywind3000/ECDICT 下载）
  * 输出：

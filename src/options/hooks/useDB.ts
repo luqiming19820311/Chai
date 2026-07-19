@@ -6,7 +6,7 @@ export function useDB() {
 
   useEffect(() => {
     openDB().then(setDb).catch((err) => {
-      console.error("[掰it] Failed to open IndexedDB:", err);
+      console.error("[拆] Failed to open IndexedDB:", err);
     });
   }, []);
 

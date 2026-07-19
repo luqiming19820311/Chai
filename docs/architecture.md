@@ -1,4 +1,4 @@
-# 掰it — 技术架构文档
+# 拆 — 技术架构文档
 
 ## 整体架构
 
@@ -7,7 +7,7 @@ Chrome 扩展（单包，零后端）
 ├── Content Script — 全站自动扫读 + 手动触发 + 数据采集
 ├── Background Service Worker — 调 LLM API、处理手动触发请求
 ├── Popup — 站点开关、辅助力度、显示方式
-├── Options 页（React）— 难句集（懒处理）、每日回味、总览、设置
+├── Options 页（React）— 总览、每日回味、设置
 └── IndexedDB — 所有数据（含 pending_sentences 待分析队列）
 ```
 
@@ -25,19 +25,20 @@ Chrome 扩展（单包，零后端）
 ## 项目目录结构
 
 ```
-掰it/
+拆/
 ├── src/
 │   ├── content/              # Content Script
 │   │   ├── index.ts          # DOM 扫描、自动扫读、手动触发、数据采集
 │   │   ├── renderer.ts       # 分块结果渲染（复用旧项目）
 │   │   ├── styles.ts         # CSS（复用旧项目）
-│   │   └── vocab-panel.ts    # 词汇面板（复用旧项目）
+│   │   ├── word-tooltip.ts   # 生词、拆词和句型分析浮层
+│   │   └── sentence-structure-action.ts # 句型分析交互与页面缓存
 │   ├── background/           # Service Worker
 │   │   └── index.ts          # LLM 调用、批量处理、缓存
 │   ├── popup/                # Popup UI
 │   │   └── index.ts          # 开关、模式切换、LLM 配置
 │   ├── options/              # Options 页（React）
-│   │   └── App.tsx           # 生词本、学习记录等
+│   │   └── App.tsx           # 生词、每日回味和设置入口
 │   └── shared/               # 共享模块
 │       ├── types.ts          # 类型定义（复用旧项目，按需调整）
 │       ├── rule-engine.ts    # 英文检测 + 复杂度估算（isEnglish、estimateComplexity）
@@ -46,9 +47,10 @@ Chrome 扩展（单包，零后端）
 │       ├── db.ts             # IndexedDB 数据层（新写，10 张表，含 pending_sentences）
 │       └── llm-adapter.ts    # LLM 适配层（新写）
 ├── data/
-│   ├── word-frequency.json   # 英文常用词频表（内置，离线）
-│   ├── dict-ecdict.json      # 通用离线词典（ECDICT 或类似开源词典）
-│   └── industry-ai.json      # AI 行业术语包（V1 内置）
+│   ├── dict-ecdict.json      # 通用离线词典
+│   ├── lemma-map.json        # 词形还原映射
+│   ├── vocab-levels.json     # 累计词汇等级
+│   └── word-phonetics.json   # 离线音标
 ├── dist/                     # 构建输出
 ├── manifest.json
 ├── popup.html
@@ -278,7 +280,7 @@ function useOnboardingState(db: IDBDatabase | null, config: BaitConfig): {
 
 - Props: `state: OnboardingState`, `onGoToSettings: () => void`
 - `has-data` 时返回 null
-- CSS：左 3px 红色竖线 callout，`rgba(239,68,68,0.04)` 背景
+- CSS：左 3px 绿色竖线 callout，`rgba(10,159,82,0.04)` 背景
 
 ### 修改文件（6 个）
 

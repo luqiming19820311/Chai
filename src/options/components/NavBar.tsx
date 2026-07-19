@@ -17,8 +17,7 @@ export function NavBar({ activeTab, onTabChange }: NavBarProps) {
   return (
     <div className="nav-bar">
       <div className="logo logo-nav">
-        <span className="zh">掰</span>
-        <span className="en">it</span>
+        <span className="zh">拆</span>
       </div>
       <div className="nav-glass">
         {TAB_ORDER.map((tab) => (

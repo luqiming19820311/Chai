@@ -84,9 +84,13 @@ export interface GeminiRequestBody {
   };
 }
 
-export function buildGeminiRequest(prompt: string, config: LLMConfig): { url: string; body: GeminiRequestBody } {
+export function buildGeminiRequest(prompt: string, config: LLMConfig): {
+  url: string;
+  body: GeminiRequestBody;
+  headers: Record<string, string>;
+} {
   const model = config.model || "gemini-2.0-flash";
-  const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${config.apiKey}`;
+  const url = `${GEMINI_API_BASE}/${model}:generateContent`;
 
   const body: GeminiRequestBody = {
     contents: [{ parts: [{ text: prompt }] }],
@@ -97,7 +101,14 @@ export function buildGeminiRequest(prompt: string, config: LLMConfig): { url: st
     },
   };
 
-  return { url, body };
+  return {
+    url,
+    body,
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": config.apiKey,
+    },
+  };
 }
 
 export interface OpenAIRequestBody {
@@ -255,10 +266,10 @@ export async function chunkSentences(
   let responseData: unknown;
 
   if (config.format === "gemini") {
-    const { url, body } = buildGeminiRequest(prompt, config);
+    const { url, body, headers } = buildGeminiRequest(prompt, config);
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
 
@@ -413,10 +424,10 @@ export async function analyzeSentenceFull(
   let responseData: unknown;
 
   if (config.format === "gemini") {
-    const { url, body } = buildGeminiRequest(prompt, config);
+    const { url, body, headers } = buildGeminiRequest(prompt, config);
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
     if (!response.ok) {

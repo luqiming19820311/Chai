@@ -1,7 +1,7 @@
 /**
  * IndexedDB 数据层
  *
- * 9 张表，服务学习系统（Options 页）。
+ * 10 张表，服务学习系统（Options 页）。
  * 与 cache.ts 的分块缓存互不干扰（不同的 IndexedDB 数据库）。
  *
  * 全局规则：

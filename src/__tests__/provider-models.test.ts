@@ -19,13 +19,14 @@ describe("provider model catalog", () => {
     expect(request.headers.Authorization).toBe("Bearer secret-key");
   });
 
-  it("builds Gemini request without exposing the key in headers", () => {
+  it("sends the Gemini key in a header instead of the URL", () => {
     const request = buildModelListRequest("gemini", "gemini-key");
 
     expect(request.url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=gemini-key",
+      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
     );
-    expect(request.headers.Authorization).toBeUndefined();
+    expect(request.url).not.toContain("gemini-key");
+    expect(request.headers["x-goog-api-key"]).toBe("gemini-key");
   });
 
   it("keeps only Gemini models that can generate text", () => {

@@ -3,7 +3,8 @@ import type { VocabRecord } from "../../shared/types.ts";
 import { deleteVocabRecords, moveVocabRecords, vocabDAO } from "../../shared/db.ts";
 import { EXAMPLE_DASHBOARD } from "../exampleData.ts";
 import { summarizeEnrichedDashboardVocab } from "../dashboard-vocab.ts";
-import { fillMissingWordDetails } from "../word-details.ts";
+import { fillMissingWordDetails, initializeWordDetails } from "../word-details.ts";
+import { syncKnownWordsStorage } from "../../shared/mastered-words.ts";
 
 export interface DashboardSnapshot {
   totalWords: number;
@@ -27,6 +28,7 @@ export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): D
   });
 
   const load = useCallback(async (): Promise<boolean> => {
+    await initializeWordDetails();
     if (isExample) {
       setData({
         ...summarizeEnrichedDashboardVocab(EXAMPLE_DASHBOARD.vocab),
@@ -68,6 +70,7 @@ export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): D
 
     try {
       await deleteVocabRecords(db, ids);
+      await syncKnownWordsStorage(db, chrome.storage.local);
       return load();
     } catch (error) {
       console.error("Failed to delete dashboard vocabulary", error);
@@ -82,6 +85,7 @@ export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): D
     if (!db || isExample || ids.length === 0) return false;
     try {
       await moveVocabRecords(db, ids, target);
+      await syncKnownWordsStorage(db, chrome.storage.local);
       return load();
     } catch (error) {
       console.error("Failed to move dashboard vocabulary", error);

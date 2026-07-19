@@ -18,10 +18,9 @@ export function buildModelListRequest(
   apiKey: string,
 ): ModelListRequest {
   if (provider === "gemini") {
-    const key = encodeURIComponent(apiKey);
     return {
-      url: `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${key}`,
-      headers: {},
+      url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      headers: { "x-goog-api-key": apiKey },
     };
   }
 

@@ -1,78 +1,59 @@
 /**
- * Generate extension icons using Puppeteer
+ * Generate extension icons from the approved 拆 artwork.
  *
  * Two sets:
- * - Default: icon16.png, icon48.png, icon128.png (red, no indicator)
- * - Active:  icon16-on.png, icon48-on.png, icon128-on.png (red + green dot)
- *
- * All sizes show single "掰" character (ZCOOL KuaiLe 400).
- * Green dot (#22c55e) in bottom-right corner indicates enabled state.
+ * - Default: icon16.png, icon48.png, icon128.png
+ * - Active:  icon16-on.png, icon48-on.png, icon128-on.png (green status dot)
  */
-import puppeteer from 'puppeteer';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import puppeteer from "puppeteer";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ICONS_DIR = path.join(__dirname, '..', 'icons');
+const ROOT_DIR = path.join(__dirname, "..");
+const ICONS_DIR = path.join(ROOT_DIR, "icons");
+const SOURCE_ICON = path.join(ROOT_DIR, "拆的图片.png");
+const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const SIZES = [
-  { size: 128, fontSize: 88, dotSize: 28, dotStroke: 3, dotOffset: 6 },
-  { size: 48,  fontSize: 34, dotSize: 10, dotStroke: 1.5, dotOffset: 2 },
-  { size: 16,  fontSize: 12, dotSize: 5,  dotStroke: 1, dotOffset: 0 },
+  { size: 128, dotSize: 27, dotStroke: 3, dotOffset: 5 },
+  { size: 48, dotSize: 11, dotStroke: 1.5, dotOffset: 2 },
+  { size: 16, dotSize: 5, dotStroke: 1, dotOffset: 0 },
 ];
 
-function buildHtml({ size, fontSize, dotSize, dotStroke, dotOffset, showDot }) {
-  const radius = Math.round(size * 0.22);
-  const yOffset = Math.round(size * -0.04);
-  const dotPos = dotOffset;
-
-  return `<!DOCTYPE html>
+function buildHtml({ size, dotSize, dotStroke, dotOffset, showDot, sourceData }) {
+  return `<!doctype html>
 <html>
 <head>
-  <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap&text=掰" rel="stylesheet">
   <style>
-    * { margin: 0; padding: 0; }
-    body {
-      width: ${size}px;
-      height: ${size}px;
-      overflow: hidden;
-      background: transparent;
-    }
-    .icon {
-      width: ${size}px;
-      height: ${size}px;
-      border-radius: ${radius}px;
-      background: #ef4444;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-    .icon span {
-      font-family: 'ZCOOL KuaiLe', sans-serif;
-      font-size: ${fontSize}px;
-      color: #fff;
-      line-height: 1;
-      transform: translateY(${yOffset}px);
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: ${size}px; height: ${size}px; background: transparent; overflow: hidden; }
+    .icon { position: relative; width: ${size}px; height: ${size}px; }
+    .artwork {
+      display: block;
+      width: 100%;
+      height: 100%;
+      clip-path: inset(0 round 22%);
     }
     .dot {
+      display: ${showDot ? "block" : "none"};
       position: absolute;
-      bottom: ${dotPos}px;
-      right: ${dotPos}px;
+      right: ${dotOffset}px;
+      bottom: ${dotOffset}px;
       width: ${dotSize}px;
       height: ${dotSize}px;
+      border: ${dotStroke}px solid #ffffff;
       border-radius: 50%;
-      background: #22c55e;
-      border: ${dotStroke}px solid rgba(0,0,0,0.3);
-      display: ${showDot ? 'block' : 'none'};
+      background: #86efac;
     }
   </style>
 </head>
 <body>
   <div class="icon">
-    <span>掰</span>
-    <div class="dot"></div>
+    <img class="artwork" src="data:image/png;base64,${sourceData}" alt="">
+    <span class="dot"></span>
   </div>
 </body>
 </html>`;
@@ -80,43 +61,40 @@ function buildHtml({ size, fontSize, dotSize, dotStroke, dotOffset, showDot }) {
 
 async function generate() {
   await mkdir(ICONS_DIR, { recursive: true });
-
-  const browser = await puppeteer.launch({ headless: true });
+  const sourceData = (await readFile(SOURCE_ICON)).toString("base64");
+  const executablePath = process.env.CHROME_PATH
+    || (existsSync(MAC_CHROME) ? MAC_CHROME : undefined);
+  const browser = await puppeteer.launch({ headless: true, executablePath });
   const page = await browser.newPage();
 
-  for (const sizeConfig of SIZES) {
-    for (const { suffix, showDot } of [
-      { suffix: '', showDot: false },
-      { suffix: '-on', showDot: true },
-    ]) {
-      const html = buildHtml({ ...sizeConfig, showDot });
-      const { size } = sizeConfig;
+  try {
+    for (const sizeConfig of SIZES) {
+      for (const { suffix, showDot } of [
+        { suffix: "", showDot: false },
+        { suffix: "-on", showDot: true },
+      ]) {
+        const { size } = sizeConfig;
+        await page.setViewport({ width: size, height: size, deviceScaleFactor: 1 });
+        await page.setContent(buildHtml({ ...sizeConfig, showDot, sourceData }), {
+          waitUntil: "load",
+        });
 
-      await page.setViewport({ width: size, height: size, deviceScaleFactor: 1 });
-      await page.setContent(html, { waitUntil: 'domcontentloaded' });
-      await page.evaluate(() => Promise.race([
-        document.fonts.ready,
-        new Promise(r => setTimeout(r, 5000))
-      ]));
-      await new Promise(r => setTimeout(r, 1000));
-
-      const screenshot = await page.screenshot({
-        type: 'png',
-        omitBackground: true,
-        clip: { x: 0, y: 0, width: size, height: size }
-      });
-
-      const outPath = path.join(ICONS_DIR, `icon${size}${suffix}.png`);
-      await writeFile(outPath, screenshot);
-      console.log(`Generated ${outPath}`);
+        const screenshot = await page.screenshot({
+          type: "png",
+          omitBackground: true,
+          clip: { x: 0, y: 0, width: size, height: size },
+        });
+        const outPath = path.join(ICONS_DIR, `icon${size}${suffix}.png`);
+        await writeFile(outPath, screenshot);
+        console.log(`Generated ${outPath}`);
+      }
     }
+  } finally {
+    await browser.close();
   }
-
-  await browser.close();
-  console.log('Done!');
 }
 
-generate().catch(err => {
-  console.error(err);
-  process.exit(1);
+generate().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
 });

@@ -3,7 +3,7 @@
  *
  * 职责：
  * 1. 统一扫读：所有英文网页自动本地拆分 + 标注生词
- * 2. 手动掰句：未拆开的句子挂触发按钮（无 API → 本地强制拆，有 API → LLM）
+ * 2. 手动拆句：未拆开的句子挂触发按钮（无 API → 本地强制拆，有 API → LLM）
  * 3. 分块结果注入 DOM
  * 4. MutationObserver 监听动态内容
  */
@@ -21,13 +21,10 @@ import { ENLEARN_STYLES } from "./styles.ts";
 import { compactScanRoots } from "./scan-roots.ts";
 import { setupWordTooltip } from "./word-tooltip.ts";
 import { bindAppearance } from "../shared/appearance.ts";
+import { loadExtensionJson } from "../shared/extension-data.ts";
+import { replaceKnownWords } from "../shared/mastered-words.ts";
 
-// ========== 词汇数据（构建时打包）==========
-
-import dictEntries from "../../data/dict-ecdict.json";
-import lemmaEntries from "../../data/lemma-map.json";
-import vocabularyLevels from "../../data/vocab-levels.json";
-import phoneticEntries from "../../data/word-phonetics.json";
+// ========== 词汇数据（运行时从扩展资源加载）==========
 
 // ========== 状态 ==========
 
@@ -67,25 +64,23 @@ async function init(): Promise<void> {
   style.id = "enlearn-styles";
   document.head.appendChild(style);
 
-  setupWordTooltip({
-    knownWords,
-    phonetics: phoneticEntries as Record<string, string>,
-    lemmas: lemmaEntries as Record<string, string>,
-  });
+  const [dictEntries, lemmaEntries, vocabularyLevels, phoneticEntries] = await Promise.all([
+    loadExtensionJson<Record<string, string>>("data/dict-ecdict.json"),
+    loadExtensionJson<Record<string, string>>("data/lemma-map.json"),
+    loadExtensionJson<Record<string, number>>("data/vocab-levels.json"),
+    loadExtensionJson<Record<string, string>>("data/word-phonetics.json"),
+  ]);
+  loadDictionary(dictEntries);
+  loadLemmaMap(lemmaEntries);
+  loadVocabularyLevels(vocabularyLevels);
+  setupWordTooltip({ knownWords, phonetics: phoneticEntries, lemmas: lemmaEntries });
   document.addEventListener("mouseover", onTriggerParentHover);
   document.addEventListener("mouseout", onTriggerParentLeave);
-
-  // 加载词汇数据
-  loadDictionary(dictEntries as Record<string, string>);
-  loadLemmaMap(lemmaEntries as Record<string, string>);
-  loadVocabularyLevels(vocabularyLevels as Record<string, number>);
 
   // 加载用户已掌握的词
   try {
     const stored = await chrome.storage.local.get({ knownWords: [] });
-    if (Array.isArray(stored.knownWords)) {
-      for (const w of stored.knownWords) knownWords.add(w as string);
-    }
+    replaceKnownWords(knownWords, stored.knownWords);
   } catch {
     // 静默失败
   }
@@ -229,6 +224,10 @@ function onStorageChanged(changes: { [key: string]: chrome.storage.StorageChange
   }
   if (changes.vocabLevel) {
     config.vocabLevel = changes.vocabLevel.newValue as typeof config.vocabLevel;
+    needReprocess = true;
+  }
+  if (changes.knownWords) {
+    replaceKnownWords(knownWords, changes.knownWords.newValue);
     needReprocess = true;
   }
 
@@ -776,7 +775,7 @@ function findTextLeafElements(root: Element): Element[] {
     // 排除不可能是正文的标签/区域（含 Web App 的 ARIA widget roles）
     if (el.closest('nav, header, footer, aside, [role="navigation"], [role="banner"], [role="complementary"], [role="grid"], [role="gridcell"], [role="row"], [role="rowgroup"], [role="listbox"]')) continue;
 
-    // 已处理或已被掰it 注入的跳过
+    // 已处理或已被拆 注入的跳过
     if (processedElements.has(el)) continue;
     if (isEnlearnElement(el)) continue;
     if (el.closest(".enlearn-original-hidden")) continue;
@@ -932,7 +931,7 @@ function addManualTrigger(el: Element, text: string, sourceEl?: Element): void {
   const btn = document.createElement("span");
   btn.className = "enlearn-trigger";
   btn.innerHTML = TRIGGER_ICON_SVG;
-  btn.title = "掰开这句";
+  btn.title = "拆开这句";
 
   btn.addEventListener("click", async (e) => {
     e.stopPropagation();

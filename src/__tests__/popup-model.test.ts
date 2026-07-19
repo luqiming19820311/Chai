@@ -8,7 +8,7 @@ import {
 describe("popup model", () => {
   it("maps the three visible assist modes to the existing 1/3/5 settings", () => {
     expect(ASSIST_MODES.map(mode => mode.level)).toEqual([1, 3, 5]);
-    expect(ASSIST_MODES.map(mode => mode.label)).toEqual(["少掰", "适中", "多掰"]);
+    expect(ASSIST_MODES.map(mode => mode.label)).toEqual(["少拆", "适中", "多拆"]);
   });
 
   it("selects the nearest visible assist mode from stored sensitivity", () => {

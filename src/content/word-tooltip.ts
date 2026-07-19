@@ -133,9 +133,6 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     requestId += 1;
     options.knownWords.add(word);
 
-    try {
-      await chrome.storage.local.set({ knownWords: [...options.knownWords] });
-    } catch { /* storage may be unavailable on restricted pages */ }
     chrome.runtime.sendMessage({ type: "markMastered", word }).catch(() => {});
 
     document.querySelectorAll(".enlearn-word").forEach(element => {

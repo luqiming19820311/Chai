@@ -23,7 +23,7 @@ const server = createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(`<!doctype html>
     <html lang="en">
-      <head><title>掰it acceptance fixture</title></head>
+      <head><title>拆 acceptance fixture</title></head>
       <body><main id="content">
         <p>This initial paragraph contains enough English words to verify that the extension scans ordinary local web pages without depending on an external website.</p>
         <p id="vocab-regression">One Aqara Forum member created a World Cup automation that: Detects live matches via a custom API. Uses AI to generate team-inspired lighting. Adjusts brightness before kickoff. Announces the start of each match automatically. A great example of event-driven smart home automation.</p>
@@ -139,7 +139,7 @@ try {
   assert(richTooltip.definition === "a. 独一无二的, 独特的, 稀罕的", "Tooltip 显示完整中文释义");
   assert(richTooltip.audioLabel === "播放 unique 的发音", "Tooltip 提供发音按钮");
   assert(!richTooltip.hasStatusIcon, "Tooltip 不再显示独立勾选状态图标");
-  assert(richTooltip.analyzeLabel?.includes("掰词"), "Tooltip 显示掰词按钮");
+  assert(richTooltip.analyzeLabel?.includes("拆词"), "Tooltip 显示拆词按钮");
   assert(richTooltip.sentenceAnalyzeLabel?.includes("句型分析"), "Tooltip 在指定位置显示句型分析按钮");
   assert(richTooltip.addLabel === "+ 生词" && richTooltip.knowLabel === "掌握了", "Tooltip 显示收藏与掌握操作");
 
@@ -206,7 +206,7 @@ try {
       !tooltip.querySelector(".enlearn-sentence-structure-panel") &&
       tooltip.querySelector(".enlearn-tooltip-explanation");
   });
-  assert(true, "掰词与句型分析可在同一浮层互斥切换");
+  assert(true, "拆词与句型分析可在同一浮层互斥切换");
   await contentPage.waitForFunction(() => {
     const tooltip = document.querySelector(".enlearn-tooltip");
     return tooltip?.dataset.state === "fallback" &&
@@ -217,7 +217,7 @@ try {
       tooltip.querySelector(".enlearn-tooltip-explanation") &&
       tooltip.querySelector(".enlearn-tooltip-actions .enlearn-pill-add") &&
       tooltip.querySelector(".enlearn-tooltip-actions .enlearn-pill-know"))),
-  "掰词会在同一浮窗展开离线降级讲解并保留底部操作");
+  "拆词会在同一浮窗展开离线降级讲解并保留底部操作");
 
   await contentPage.$eval(".enlearn-tooltip-actions .enlearn-pill-add", button => button.click());
   await contentPage.waitForFunction(() => {
@@ -263,12 +263,12 @@ try {
   await wait(500);
   assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
     tooltip.dataset.state === "fallback" && getComputedStyle(tooltip).display !== "none"),
-  "掰词展开后即使浮层重新定位也保持稳定，不会闪烁消失");
+  "拆词展开后即使浮层重新定位也保持稳定，不会闪烁消失");
   await contentPage.click(".enlearn-tooltip-analyze");
   await contentPage.waitForFunction(() =>
     document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
     !document.querySelector(".enlearn-tooltip-explanation"));
-  assert(true, "再次点击掰词会收起讲解");
+  assert(true, "再次点击拆词会收起讲解");
 
   await contentPage.click(".enlearn-tooltip-def");
   assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
@@ -387,9 +387,9 @@ try {
     displayModes: document.querySelectorAll("#display-control button").length,
     vocabOptions: Array.from(document.querySelectorAll("#vocab-select option"), option => option.textContent),
   }));
-  assert(popupElements.logo === "掰it" && popupElements.headerPower, "Popup Header 与电源按钮正常渲染");
+  assert(popupElements.logo === "拆" && popupElements.headerPower, "Popup Header 与电源按钮正常渲染");
   assert(popupElements.action && popupElements.siteToggle, "Popup 核心控件正常渲染");
-  assert(popupElements.assistModes === 3, "Popup 掰多少包含 3 个选项");
+  assert(popupElements.assistModes === 3, "Popup 拆多少包含 3 个选项");
   assert(popupElements.displayModes === 3, "Popup 显示方式包含 3 个选项");
   assert(popupElements.vocabOptions.join(",") === "尽量标注,初中以上,高中以上,高考以上,四级以上,六级以上,考研以上,只标进阶", "Popup 词汇档位完整且顺序正确");
 
@@ -442,11 +442,11 @@ try {
   };
 
   const highAssist = await selectAssistMode("high");
-  assert(!highAssist.vocabOnly && highAssist.lineCount > 1 && highAssist.words.length > 0, "多掰模式拆句后保留词汇翻译");
+  assert(!highAssist.vocabOnly && highAssist.lineCount > 1 && highAssist.words.length > 0, "多拆模式拆句后保留词汇翻译");
   await screenshotAssistMode("/tmp/bai-it-assist-high.png");
   const lowAssist = await selectAssistMode("low");
-  assert(lowAssist.vocabOnly && lowAssist.words.length > 0, "少掰模式不拆句时仍保留词汇翻译");
-  assert(lowAssist.renderingCount === 1 && lowAssist.lineCount === 0, "少掰模式不重复文本且不改变原排版");
+  assert(lowAssist.vocabOnly && lowAssist.words.length > 0, "少拆模式不拆句时仍保留词汇翻译");
+  assert(lowAssist.renderingCount === 1 && lowAssist.lineCount === 0, "少拆模式不重复文本且不改变原排版");
   await screenshotAssistMode("/tmp/bai-it-assist-low.png");
   const clickedManualTrigger = await contentPage.evaluate(() => {
     const trigger = document.querySelector('.enlearn-vocab-only[data-original^="Now that we merged"] .enlearn-trigger');
@@ -454,7 +454,7 @@ try {
     trigger.click();
     return true;
   });
-  assert(clickedManualTrigger, "少掰模式保留手动掰句按钮");
+  assert(clickedManualTrigger, "少拆模式保留手动拆句按钮");
   await contentPage.waitForFunction(() => {
     const rendered = Array.from(document.querySelectorAll(".enlearn-chunked"))
       .find(element => element.getAttribute("data-original")?.startsWith("Now that we merged"));
@@ -462,20 +462,20 @@ try {
       !rendered.classList.contains("enlearn-vocab-only") &&
       rendered.querySelectorAll(".enlearn-word").length > 0;
   }, { timeout: 10_000 });
-  assert(true, "少掰模式保留手动掰句能力且手动拆分后翻译仍存在");
+  assert(true, "少拆模式保留手动拆句能力且手动拆分后翻译仍存在");
   const mediumAssist = await selectAssistMode("medium");
   assert(mediumAssist.vocabOnly && mediumAssist.words.length > 0, "适中模式不拆句时仍保留词汇翻译");
   assert(mediumAssist.renderingCount === 1 && mediumAssist.lineCount === 0, "适中模式不重复文本且不改变原排版");
   assert(
     lowAssist.text === mediumAssist.text &&
       lowAssist.text === "Now that we merged ChatGPT and Codex, what should we merge next? What's the double or nothing move.",
-    "少掰与适中模式完整保留原文",
+    "少拆与适中模式完整保留原文",
   );
   await screenshotAssistMode("/tmp/bai-it-assist-medium.png");
   assert(
     lowAssist.words.some(item => item.word === "merged" && item.definition) &&
       mediumAssist.words.some(item => item.word === "merged" && item.definition),
-    "少掰与适中模式的标注包含有效释义",
+    "少拆与适中模式的标注包含有效释义",
   );
 
   await popupPage.screenshot({ path: "/tmp/bai-it-popup-enabled.png" });
@@ -496,8 +496,8 @@ try {
     headerPower: Boolean(document.querySelector("#header-power")),
     message: document.querySelector(".disabled-view h1")?.textContent,
   }));
-  assert(disabledElements.logo === "掰it" && disabledElements.headerPower, "关闭态保留 Header 与电源按钮");
-  assert(disabledElements.message === "掰it 已关闭", "关闭态提示文案正确");
+  assert(disabledElements.logo === "拆" && disabledElements.headerPower, "关闭态保留 Header 与电源按钮");
+  assert(disabledElements.message === "拆 已关闭", "关闭态提示文案正确");
   await disabledPopup.screenshot({ path: "/tmp/bai-it-popup-disabled.png" });
   await disabledPopup.click("#disabled-power");
   await wait(300);
@@ -712,6 +712,9 @@ try {
     document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "0");
   await optionsPage.waitForFunction(() =>
     document.querySelector('.stat-card-action[data-vocab-status="mastered"] .stat-num')?.textContent === "2");
+  const knownAfterMaster = await controlPage.evaluate(async () =>
+    (await chrome.storage.local.get({ knownWords: [] })).knownWords);
+  assert(knownAfterMaster.includes("method"), "总览移到已掌握后同步网页已掌握词集合");
   assert(true, "选中生词后可批量移到已掌握并刷新统计");
 
   await optionsPage.click('.stat-card-action[data-vocab-status="mastered"]');
@@ -723,6 +726,9 @@ try {
     document.querySelector('.stat-card-action[data-vocab-status="new"] .stat-num')?.textContent === "1");
   await optionsPage.waitForFunction(() =>
     document.querySelector('.stat-card-action[data-vocab-status="mastered"] .stat-num')?.textContent === "1");
+  const knownAfterRestore = await controlPage.evaluate(async () =>
+    (await chrome.storage.local.get({ knownWords: [] })).knownWords);
+  assert(!knownAfterRestore.includes("method"), "总览移回生词后同步网页已掌握词集合");
   assert(true, "选中已掌握词后可批量移回生词并刷新统计");
 
   await runtimeMessage({

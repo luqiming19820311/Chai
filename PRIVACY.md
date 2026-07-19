@@ -1,10 +1,10 @@
-# Privacy Policy — 掰it
+# Privacy Policy — 拆
 
 Last updated: 2026-03-02
 
 ## Summary
 
-掰it is a browser extension with no developer-operated backend. Learning data stays on your device. If you enable LLM analysis, the selected sentence and your API credentials are sent directly to the provider you configure.
+拆 is a browser extension with no developer-operated backend. Learning data stays on your device. If you enable LLM analysis, the selected sentence and your API credentials are sent directly to the provider you configure.
 
 ## Data Storage
 
@@ -20,11 +20,11 @@ LLM analysis requests go directly from your browser to the provider you select (
 
 ## Third Parties
 
-This extension does not use analytics, tracking, advertising, or any third-party services.
+This extension does not use analytics, tracking, or advertising. It contacts a third-party LLM provider only when you configure that provider and request an AI-powered feature. Extension fonts and offline dictionaries are bundled locally.
 
 ## Open Source
 
-This extension is open source under the MIT License. You can inspect the full source code at: https://github.com/CapeAga/bai-it
+This extension is open source under the MIT License. You can inspect the source code and published releases at: https://github.com/luqiming19820311/Chai
 
 ## Contact
 
