@@ -1109,14 +1109,44 @@ describe("recordVocabEncounter", () => {
     const saved = await saveVocabWord(db, {
       word: "Method",
       definition: "方法",
-      sentence: "The method works.",
+      sentence: "The method works in this context.",
       sourceUrl: "https://example.com/saved",
     });
 
     expect(saved.id).toBe(discovered.id);
     expect(saved.saved_at).toEqual(expect.any(Number));
     expect(saved.encounter_count).toBe(2);
-    expect(await vocabContextDAO.getByVocabId(db, saved.id)).toHaveLength(2);
+    const contexts = await vocabContextDAO.getByVocabId(db, saved.id);
+    expect(contexts).toHaveLength(2);
+    expect(contexts.find(context => context.sentence === "The method works in this context.")?.context_definition)
+      .toBe("方法");
+  });
+
+  it("keeps the offline definition on a saved word while preferring AI explanation for its context", async () => {
+    const saved = await saveVocabWord(db, {
+      word: "unique",
+      definition: "a. 独一无二的, 独特的, 稀罕的",
+      contextDefinition: "在这里 unique 强调访客密码彼此不同。",
+      sentence: "Smart Lock U400 has unique guest codes.",
+      sourceUrl: "https://example.com/unique",
+    });
+
+    const [context] = await vocabContextDAO.getByVocabId(db, saved.id);
+    expect(saved.definition).toBe("a. 独一无二的, 独特的, 稀罕的");
+    expect(context.context_definition).toBe("在这里 unique 强调访客密码彼此不同。");
+  });
+
+  it("falls back to the offline definition when the context explanation is blank", async () => {
+    const saved = await saveVocabWord(db, {
+      word: "guest",
+      definition: "访客",
+      contextDefinition: "   ",
+      sentence: "Guest codes expire at checkout.",
+      sourceUrl: "https://example.com/guest",
+    });
+
+    const [context] = await vocabContextDAO.getByVocabId(db, saved.id);
+    expect(context.context_definition).toBe("访客");
   });
 
   it("increments an existing word and records every context", async () => {

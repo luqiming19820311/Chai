@@ -408,6 +408,7 @@ export async function moveVocabRecords(
 export interface VocabEncounterInput {
   word: string;
   definition?: string;
+  contextDefinition?: string;
   sentence: string;
   sourceUrl: string;
 }
@@ -450,6 +451,7 @@ async function writeVocabEncounter(
     vocabStore.index("by_word").get(word),
   );
   const now = Date.now();
+  const contextDefinition = input.contextDefinition?.trim();
 
   const record: VocabRecord = existing
     ? {
@@ -477,7 +479,7 @@ async function writeVocabEncounter(
     id: generateId(),
     vocab_id: record.id,
     sentence: input.sentence,
-    context_definition: input.definition || record.definition || "",
+    context_definition: contextDefinition || input.definition || record.definition || "",
     source_url: input.sourceUrl,
     created_at: now,
     updated_at: now,

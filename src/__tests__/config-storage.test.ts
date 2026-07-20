@@ -53,6 +53,56 @@ describe("config storage", () => {
     expect(local.data[LOCAL_API_KEYS_KEY]).toEqual({ deepseek: "secret-key" });
   });
 
+  it("stores regular and subscription credentials independently", async () => {
+    const sync = new MemoryStorage();
+    const local = new MemoryStorage();
+    const config = normalizeConfig(undefined);
+    config.llm.providers.minimax.apiKey = "regular-key";
+    config.llm.providers.minimax_coding.apiKey = "sk-cp-key";
+    config.llm.providers.mimo.apiKey = "sk-mimo-key";
+    config.llm.providers.mimo_coding.apiKey = "tp-mimo-key";
+    config.llm.providers.glm.apiKey = "glm-regular-key";
+    config.llm.providers.glm_coding.apiKey = "glm-coding-key";
+
+    await saveStoredConfig(sync, local, config);
+
+    const synced = sync.data.llm as typeof config.llm;
+    expect(synced.providers.minimax.apiKey).toBe("");
+    expect(synced.providers.minimax_coding.apiKey).toBe("");
+    expect(synced.providers.mimo.apiKey).toBe("");
+    expect(synced.providers.mimo_coding.apiKey).toBe("");
+    expect(synced.providers.glm.apiKey).toBe("");
+    expect(synced.providers.glm_coding.apiKey).toBe("");
+    expect(local.data[LOCAL_API_KEYS_KEY]).toEqual({
+      minimax: "regular-key",
+      minimax_coding: "sk-cp-key",
+      mimo: "sk-mimo-key",
+      mimo_coding: "tp-mimo-key",
+      glm: "glm-regular-key",
+      glm_coding: "glm-coding-key",
+    });
+  });
+
+  it("fills new providers when loading a five-provider configuration", () => {
+    const legacy = normalizeConfig(undefined);
+    const oldProviders = Object.fromEntries(
+      Object.entries(legacy.llm.providers).filter(([key]) =>
+        ["gemini", "chatgpt", "deepseek", "qwen", "kimi"].includes(key)),
+    );
+
+    const normalized = normalizeConfig({
+      llm: { activeProvider: "kimi", providers: oldProviders } as never,
+    });
+
+    expect(normalized.llm.providers.kimi_coding.model).toBe("kimi-for-coding");
+    expect(normalized.llm.providers.minimax.model).toBe("MiniMax-M2.7");
+    expect(normalized.llm.providers.minimax_coding.apiKey).toBe("");
+    expect(normalized.llm.providers.mimo.model).toBe("mimo-v2.5");
+    expect(normalized.llm.providers.mimo_coding.apiKey).toBe("");
+    expect(normalized.llm.providers.glm.model).toBe("glm-5.2");
+    expect(normalized.llm.providers.glm_coding.model).toBe("GLM-4.7");
+  });
+
   it("migrates legacy synced API keys to local storage", async () => {
     const legacy = normalizeConfig(undefined);
     legacy.llm.providers.gemini.apiKey = "legacy-key";

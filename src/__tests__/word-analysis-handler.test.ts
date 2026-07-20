@@ -40,4 +40,22 @@ describe("handleWordAnalysis", () => {
       throw new Error("secret provider response");
     })).resolves.toEqual({ ok: false, reason: "request_failed" });
   });
+
+  it.each([
+    ["模型请求超时，请重试", "timeout"],
+    ["单词讲解请求失败 (401)", "permission_error"],
+    ["单词讲解请求失败 (403)", "permission_error"],
+    ["单词讲解请求失败 (402)", "quota_error"],
+    ["单词讲解请求失败 (429)", "quota_error"],
+    ["单词讲解请求失败 (404)", "model_error"],
+    ["单词讲解 JSON 格式无效", "invalid_response"],
+    ["OpenAI 返回了空响应", "invalid_response"],
+  ] as const)("安全分类 AI 错误 %s", async (message, reason) => {
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.llm.providers.gemini.apiKey = "test-key";
+
+    await expect(handleWordAnalysis(request, config, async () => {
+      throw new Error(message);
+    })).resolves.toEqual({ ok: false, reason });
+  });
 });

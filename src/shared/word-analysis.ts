@@ -4,6 +4,8 @@ import { fetchWithTimeout } from "./llm-request.ts";
 
 const WORD_ANALYSIS_TIMEOUT_MS = 15_000;
 const WORD_ANALYSIS_MAX_TOKENS = 320;
+const GLM_WORD_ANALYSIS_TIMEOUT_MS = 25_000;
+const GLM_WORD_ANALYSIS_MAX_TOKENS = 1024;
 
 export interface WordAnalysisInput {
   word: string;
@@ -74,13 +76,16 @@ export async function analyzeWord(
       signal,
     }, WORD_ANALYSIS_TIMEOUT_MS);
   } else {
-    const { url, body, headers } = buildOpenAIRequest(prompt, config, WORD_ANALYSIS_MAX_TOKENS);
+    const isGlm = /^https:\/\/open\.bigmodel\.cn\/api\/(?:coding\/)?paas\/v4\/?$/i.test(config.baseUrl);
+    const maxTokens = isGlm ? GLM_WORD_ANALYSIS_MAX_TOKENS : WORD_ANALYSIS_MAX_TOKENS;
+    const timeoutMs = isGlm ? GLM_WORD_ANALYSIS_TIMEOUT_MS : WORD_ANALYSIS_TIMEOUT_MS;
+    const { url, body, headers } = buildOpenAIRequest(prompt, config, maxTokens);
     response = await fetchWithTimeout(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
       signal,
-    }, WORD_ANALYSIS_TIMEOUT_MS);
+    }, timeoutMs);
   }
 
   if (!response.ok) {

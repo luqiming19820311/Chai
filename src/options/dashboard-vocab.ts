@@ -1,5 +1,9 @@
-import type { VocabRecord } from "../shared/types.ts";
+import type { VocabContextRecord, VocabRecord } from "../shared/types.ts";
 import { fillMissingWordDetails } from "./word-details.ts";
+
+export interface DashboardVocabRecord extends VocabRecord {
+  contextDefinition?: string;
+}
 
 export interface DashboardVocabSummary {
   totalWords: number;
@@ -31,4 +35,29 @@ export function removeDashboardVocab(
 
 export function summarizeEnrichedDashboardVocab(records: VocabRecord[]): DashboardVocabSummary {
   return summarizeDashboardVocab(records.map(fillMissingWordDetails));
+}
+
+export function attachDashboardContextDefinitions(
+  records: VocabRecord[],
+  contexts: VocabContextRecord[],
+): DashboardVocabRecord[] {
+  const byVocabId = new Map<string, VocabContextRecord[]>();
+  for (const context of contexts) {
+    const existing = byVocabId.get(context.vocab_id) ?? [];
+    existing.push(context);
+    byVocabId.set(context.vocab_id, existing);
+  }
+
+  return records.map((record) => {
+    const dictionaryDefinition = record.definition?.trim();
+    const contextDefinition = (byVocabId.get(record.id) ?? [])
+      .filter((context) => {
+        const value = context.context_definition.trim();
+        return value && value !== dictionaryDefinition;
+      })
+      .sort((a, b) => b.created_at - a.created_at)[0]
+      ?.context_definition.trim();
+
+    return contextDefinition ? { ...record, contextDefinition } : record;
+  });
 }

@@ -113,6 +113,7 @@ try {
   });
   assert(true, "标注词悬浮后显示中文释义");
 
+  await contentPage.mouse.move(0, 0);
   await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
     word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
   });
@@ -196,6 +197,7 @@ try {
       "and it somehow kept fighting like nothing happened");
   assert(true, "社交网站选区含元数据和多句时自动提取当前单词所在句");
   await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => button.click());
+  await contentPage.mouse.move(0, 0);
   await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
     word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
   });
@@ -256,6 +258,7 @@ try {
   });
   assert(true, "切换单词会丢弃旧讲解并恢复收起态");
 
+  await contentPage.mouse.move(0, 0);
   await contentPage.$eval(".enlearn-tooltip-sentence-analyze", button => {
     button.dispatchEvent(new PointerEvent("pointerdown", {
       bubbles: true,
@@ -393,21 +396,165 @@ try {
   "点击中文释义不会清空 Tooltip 其他内容");
 
   await contentPage.click(".enlearn-tooltip-audio");
-  assert(await contentPage.$eval(".enlearn-tooltip", tooltip =>
-    getComputedStyle(tooltip).display !== "none" && tooltip.textContent?.includes("unique")),
-  "点击发音按钮不会关闭 Tooltip");
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return tooltip && getComputedStyle(tooltip).display !== "none" && tooltip.textContent?.includes("unique");
+  });
+  assert(true, "点击发音按钮不会关闭 Tooltip");
 
   await contentPage.screenshot({ path: "/tmp/bai-it-tooltip-rich.png" });
 
   await contentPage.click(".enlearn-pill-know");
   await contentPage.waitForFunction(() =>
     !document.querySelector('.enlearn-word[data-word="unique"]'));
-  const masteredUnique = await controlPage.evaluate(async () => {
+  await controlPage.waitForFunction(async () => {
     const stored = await chrome.storage.local.get({ knownWords: [] });
     return stored.knownWords.includes("unique");
   });
-  assert(masteredUnique, "掌握了会持久化并移除当前页同词标注");
+  assert(true, "掌握了会持久化并移除当前页同词标注");
   assert(contentErrors.length === 0, "Tooltip 交互期间页面控制台无错误");
+
+  console.log("\n[Word explanation vocabulary capture]");
+  const originalWordCaptureConfig = await runtimeMessage({ type: "getConfig" });
+  const wordCaptureConfig = structuredClone(originalWordCaptureConfig);
+  wordCaptureConfig.llm.activeProvider = "chatgpt";
+  wordCaptureConfig.llm.providers.chatgpt.apiKey = "local-mock-key";
+  await worker.evaluate(() => {
+    globalThis.__acceptanceWordAnalysisRequests = 0;
+    globalThis.__acceptanceOriginalFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+      globalThis.__acceptanceWordAnalysisRequests += 1;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({
+          explanation: "这里的 guest 指临时访客，强调门锁可为访客设置独立密码。",
+        }) } }],
+      }), { headers: { "content-type": "application/json" } });
+    };
+  });
+  await runtimeMessage({ type: "updateConfig", config: wordCaptureConfig });
+
+  const wordCapturePage = await browser.newPage();
+  await wordCapturePage.goto(contentPage.url(), { waitUntil: "domcontentloaded" });
+  await wordCapturePage.waitForSelector('.enlearn-word[data-word="guest"]', { timeout: 10_000 });
+  await wordCapturePage.$eval('.enlearn-word[data-word="guest"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest");
+  await wordCapturePage.click(".enlearn-tooltip-analyze");
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "expanded" &&
+    document.querySelector(".enlearn-tooltip-explanation")?.textContent?.includes("临时访客"));
+  const analysisRequestCount = await worker.evaluate(() => globalThis.__acceptanceWordAnalysisRequests);
+  await wordCapturePage.mouse.move(0, 0);
+  await wordCapturePage.$eval('.enlearn-word[data-word="codes"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "codes");
+  await wordCapturePage.$eval('.enlearn-word[data-word="guest"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest");
+  await wordCapturePage.click(".enlearn-tooltip-analyze");
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "expanded" &&
+    document.querySelector(".enlearn-tooltip-explanation")?.textContent?.includes("临时访客"));
+  assert(
+    await worker.evaluate(() => globalThis.__acceptanceWordAnalysisRequests) === analysisRequestCount,
+    "再次拆词命中缓存，不会重复请求 AI",
+  );
+  await wordCapturePage.click(".enlearn-tooltip-actions .enlearn-pill-add");
+  await controlPage.waitForFunction(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("openen-data");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = db.transaction(["vocab", "vocab_contexts"], "readonly");
+    const vocab = await new Promise((resolve, reject) => {
+      const request = transaction.objectStore("vocab").index("by_word").get("guest");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const contexts = vocab ? await new Promise((resolve, reject) => {
+      const request = transaction.objectStore("vocab_contexts").index("by_vocab_id").getAll(vocab.id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }) : [];
+    db.close();
+    return vocab?.definition === "n. 客人, 来宾, 旅客\\n[化] 客体" && contexts.some(item =>
+      item.context_definition === "这里的 guest 指临时访客，强调门锁可为访客设置独立密码。");
+  }, { timeout: 5_000 });
+  assert(true, "本地 mock 拆词后 + 生词分别保存离线释义与 AI 语境讲解");
+  await wait(100);
+  assert(
+    await worker.evaluate(() => globalThis.__acceptanceWordAnalysisRequests) === analysisRequestCount,
+    "+ 生词复用当前讲解，不会额外请求或等待 AI",
+  );
+  const wordCaptureOptionsPage = await browser.newPage();
+  await wordCaptureOptionsPage.goto(`chrome-extension://${extensionId}/options.html#dashboard`);
+  await wordCaptureOptionsPage.waitForSelector('.stat-card-action[data-vocab-status="new"]');
+  await wordCaptureOptionsPage.click('.stat-card-action[data-vocab-status="new"]');
+  await wordCaptureOptionsPage.waitForFunction(() =>
+    Array.from(document.querySelectorAll("#dashboard-vocab-list .sent-vocab-word"))
+      .some(item => item.textContent?.trim() === "guest"));
+  const capturedWordDetails = await wordCaptureOptionsPage.evaluate(() => {
+    const pills = Array.from(document.querySelectorAll("#dashboard-vocab-list .sent-vocab-pill"));
+    const pill = pills.find(item => item.querySelector(".sent-vocab-word")?.textContent?.trim() === "guest");
+    return {
+      definition: pill?.querySelector(".sent-vocab-def")?.textContent?.trim(),
+      contextDefinition: pill?.querySelector(".sent-vocab-context-def")?.textContent?.trim(),
+    };
+  });
+  assert(
+    capturedWordDetails.definition === "n. 客人, 来宾, 旅客\\n[化] 客体",
+    "总览生词表保留离线词典释义",
+  );
+  assert(
+    capturedWordDetails.contextDefinition?.includes("临时访客"),
+    "总览生词表显示已收藏的 AI 语境讲解",
+  );
+  await wordCaptureOptionsPage.screenshot({ path: "/tmp/chai-dashboard-ai-explanation.png", fullPage: true });
+  await wordCaptureOptionsPage.close();
+  await controlPage.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("openen-data");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction("vocab", "readonly")
+        .objectStore("vocab").index("by_word").get("guest");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (record) {
+      const transaction = db.transaction(["vocab", "vocab_contexts"], "readwrite");
+      const vocabStore = transaction.objectStore("vocab");
+      const contextStore = transaction.objectStore("vocab_contexts");
+      const contextKeys = contextStore.index("by_vocab_id").getAllKeys(record.id);
+      contextKeys.onsuccess = () => {
+        for (const key of contextKeys.result) contextStore.delete(key);
+        vocabStore.delete(record.id);
+      };
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    }
+    db.close();
+  });
+  await wordCapturePage.close();
+  await runtimeMessage({ type: "updateConfig", config: originalWordCaptureConfig });
+  await worker.evaluate(() => {
+    globalThis.fetch = globalThis.__acceptanceOriginalFetch;
+    delete globalThis.__acceptanceOriginalFetch;
+  });
 
   await runtimeMessage({
     type: "saveSentence",
@@ -633,7 +780,16 @@ try {
   await optionsPage.waitForSelector(".settings-input");
   const navLabels = await optionsPage.$$eval(".nav-item", items => items.map(item => item.textContent?.trim()));
   assert(navLabels.join(",") === "总览,每日回味,设置", "Options 仅保留总览、每日回味和设置导航");
-  assert(await optionsPage.$$eval(".settings-provider-btn", buttons => buttons.length) === 5, "设置页显示 5 个 Provider");
+  assert(await optionsPage.$$eval(".settings-provider-btn", buttons => buttons.length) === 12, "设置页显示 12 个 Provider");
+  const providerGroups = await optionsPage.$$eval(".settings-provider-row", rows => rows.map(row =>
+    Array.from(row.querySelectorAll(".settings-provider-btn"), button =>
+      button.querySelector(":scope > span")?.textContent?.trim()).join(",")));
+  assert(
+    providerGroups.join("|") ===
+      "Gemini,ChatGPT,DeepSeek,Qwen,Kimi,GLM,GLM for Coding|Kimi for Coding,MiniMax,MiniMax for Coding,MiMo,MiMo for Coding",
+    "Provider 按现有服务和新增服务固定为两组",
+  );
+  assert(await optionsPage.$$eval(".settings-provider-badge", badges => badges.length) === 4, "四个 Coding Provider 显示订阅标识");
   assert(await optionsPage.$$eval(".appearance-option", buttons => buttons.length) === 3, "设置页显示 3 个外观选项");
   assert(await optionsPage.$eval('.appearance-option[data-appearance="system"]', button =>
     button.getAttribute("aria-checked") === "true"), "新安装默认跟随系统外观");
@@ -871,7 +1027,83 @@ try {
   const modelPage = await browser.newPage();
   await modelPage.setViewport({ width: 1328, height: 708, deviceScaleFactor: 1 });
   await modelPage.setRequestInterception(true);
+  let kimiCodingModelRequests = 0;
   modelPage.on("request", request => {
+    if (request.url() === "https://api.kimi.com/coding/v1/models") {
+      kimiCodingModelRequests += 1;
+      request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [] }) });
+      return;
+    }
+    if (request.url() === "https://api.kimi.com/coding/v1/chat/completions") {
+      request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "OK" } }] }) });
+      return;
+    }
+    if (request.url() === "https://api.minimaxi.com/v1/models") {
+      request.respond({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [
+          { id: "MiniMax-M2.7" },
+          { id: "MiniMax-M2.7-highspeed" },
+          { id: "speech-2.8-hd" },
+        ] }),
+      });
+      return;
+    }
+    if (request.url() === "https://api.minimaxi.com/v1/chat/completions") {
+      request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "OK" } }] }) });
+      return;
+    }
+    if (request.url() === "https://api.xiaomimimo.com/v1/models" ||
+        request.url() === "https://token-plan-cn.xiaomimimo.com/v1/models") {
+      request.respond({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [
+          { id: "mimo-v2.5" },
+          { id: "mimo-v2.5-pro" },
+          { id: "mimo-v2.5-asr" },
+          { id: "mimo-v2.5-tts" },
+        ] }),
+      });
+      return;
+    }
+    if (request.url() === "https://api.xiaomimimo.com/v1/chat/completions" ||
+        request.url() === "https://token-plan-cn.xiaomimimo.com/v1/chat/completions") {
+      request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "OK" } }] }) });
+      return;
+    }
+    if (request.url() === "https://open.bigmodel.cn/api/paas/v4/models") {
+      request.respond({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [
+          { id: "glm-5.2" },
+          { id: "glm-4.7" },
+          { id: "glm-4.6v" },
+          { id: "embedding-3" },
+        ] }),
+      });
+      return;
+    }
+    if (request.url() === "https://open.bigmodel.cn/api/coding/paas/v4/models") {
+      request.respond({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [
+          { id: "GLM-5.1" },
+          { id: "GLM-4.7" },
+          { id: "GLM-4.6V" },
+          { id: "cogview-4" },
+        ] }),
+      });
+      return;
+    }
+    if (request.url() === "https://open.bigmodel.cn/api/paas/v4/chat/completions" ||
+        request.url() === "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions") {
+      request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }) });
+      return;
+    }
     if (request.url() === "https://api.deepseek.com/models") {
       request.respond({
         status: 200,
@@ -941,6 +1173,84 @@ try {
       "deepseek-v4-flash,deepseek-v4-pro",
     "离开再进入设置页仍保留完整动态模型目录",
   );
+
+  const verifyNewProvider = async ({ provider, key, placeholder, expectedModels }) => {
+    await modelPage.click(`.settings-provider-btn[data-provider="${provider}"]`);
+    await modelPage.waitForFunction(expected =>
+      document.querySelector(".settings-provider-btn.active")?.getAttribute("data-provider") === expected,
+    {}, provider);
+    assert(
+      await modelPage.$eval(".settings-input", input => input.getAttribute("placeholder")) === placeholder,
+      `${provider} 显示专用 Key 提示`,
+    );
+    await modelPage.$eval(".settings-input", (input, value) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, key);
+    await modelPage.click(".settings-verify-btn");
+    await modelPage.waitForFunction(() =>
+      document.querySelector(".settings-verify-result.ok")?.textContent?.includes("连接成功"));
+    const models = await modelPage.$$eval(".settings-select option", options => options.map(option => option.value));
+    assert(models.join(",") === expectedModels.join(","), `${provider} 显示正确文本模型`);
+  };
+
+  await verifyNewProvider({
+    provider: "kimi_coding",
+    key: "kimi-code-key",
+    placeholder: "填入 Kimi Code API Key",
+    expectedModels: ["kimi-for-coding", "k3", "kimi-for-coding-highspeed"],
+  });
+  assert(kimiCodingModelRequests === 0, "Kimi for Coding 使用官方固定模型清单，不请求模型目录");
+  await verifyNewProvider({
+    provider: "minimax",
+    key: "minimax-regular-key",
+    placeholder: "填入 MiniMax API Key",
+    expectedModels: ["MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
+  });
+  await verifyNewProvider({
+    provider: "minimax_coding",
+    key: "sk-cp-minimax-key",
+    placeholder: "填入 sk-cp-...",
+    expectedModels: ["MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
+  });
+  await verifyNewProvider({
+    provider: "mimo",
+    key: "sk-mimo-key",
+    placeholder: "填入 sk-...",
+    expectedModels: ["mimo-v2.5", "mimo-v2.5-pro"],
+  });
+  await verifyNewProvider({
+    provider: "mimo_coding",
+    key: "tp-mimo-key",
+    placeholder: "填入 tp-...",
+    expectedModels: ["mimo-v2.5", "mimo-v2.5-pro"],
+  });
+  await verifyNewProvider({
+    provider: "glm",
+    key: "glm-regular-key",
+    placeholder: "填入智谱 API Key",
+    expectedModels: ["glm-5.2", "glm-4.7"],
+  });
+  await verifyNewProvider({
+    provider: "glm_coding",
+    key: "glm-coding-key",
+    placeholder: "填入 GLM Coding API Key",
+    expectedModels: ["GLM-4.7", "GLM-5.1"],
+  });
+  assert(
+    await modelPage.$eval(".settings-subscription-notice", notice => notice.textContent?.includes("服务条款")),
+    "订阅入口显示用途限制提示",
+  );
+  const newProviderKeys = await controlPage.evaluate(async () =>
+    (await chrome.storage.local.get("llmApiKeys")).llmApiKeys);
+  assert(newProviderKeys.kimi_coding === "kimi-code-key", "Kimi Coding Key 独立保存在 local storage");
+  assert(newProviderKeys.minimax === "minimax-regular-key", "MiniMax 普通 Key 独立保存");
+  assert(newProviderKeys.minimax_coding === "sk-cp-minimax-key", "MiniMax Coding Key 独立保存");
+  assert(newProviderKeys.mimo === "sk-mimo-key", "MiMo 普通 Key 独立保存");
+  assert(newProviderKeys.mimo_coding === "tp-mimo-key", "MiMo Coding Key 独立保存");
+  assert(newProviderKeys.glm === "glm-regular-key", "GLM 普通 Key 独立保存");
+  assert(newProviderKeys.glm_coding === "glm-coding-key", "GLM Coding Key 独立保存");
   await modelPage.screenshot({ path: "/tmp/bai-it-dynamic-models.png", fullPage: true });
 
   await controlPage.evaluate(async () => {

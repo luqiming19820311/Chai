@@ -5,6 +5,7 @@ import {
   selectActiveProvider,
   shouldAnalyzePending,
 } from "../options/logic.ts";
+import { DEFAULT_PROVIDERS } from "../shared/types.ts";
 
 describe("deriveOnboardingMode", () => {
   it("keeps example mode when pending data exists without an API key", () => {
@@ -44,6 +45,7 @@ describe("selectActiveProvider", () => {
 describe("patchProviderConfig", () => {
   it("updates one provider without overwriting newer choices for other providers", () => {
     const providers = {
+      ...DEFAULT_PROVIDERS,
       gemini: { apiKey: "", model: "gemini-current" },
       chatgpt: { apiKey: "", model: "gpt-current" },
       deepseek: { apiKey: "deepseek-key", model: "deepseek-chat" },

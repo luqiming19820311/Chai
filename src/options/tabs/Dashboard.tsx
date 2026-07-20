@@ -137,6 +137,7 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
                   phonetic={record.phonetic}
                   showPhonetic
                   definition={record.definition || "暂无释义"}
+                  contextDefinition={record.contextDefinition}
                   mastered={record.status === "mastered"}
                   selected={selectedIds.has(record.id)}
                   onSelect={() => toggleSelected(record.id)}

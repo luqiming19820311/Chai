@@ -455,6 +455,7 @@ async function handleMessage(
       await saveVocabWord(db, {
         word: message.word,
         definition: message.definition,
+        contextDefinition: message.explanation,
         sentence: message.sentence,
         sourceUrl: message.sourceUrl,
       });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { VocabRecord } from "../shared/types.ts";
+import type { VocabContextRecord, VocabRecord } from "../shared/types.ts";
 import {
+  attachDashboardContextDefinitions,
   removeDashboardVocab,
   summarizeDashboardVocab,
   summarizeEnrichedDashboardVocab,
@@ -75,5 +76,61 @@ describe("summarizeDashboardVocab", () => {
       phonetic: "breik",
     });
     expect(summary.vocab[1].definition).toContain("打破");
+  });
+
+  it("keeps the dictionary definition and exposes the saved AI context explanation", () => {
+    const record = {
+      ...vocab("planetary", "new", 30),
+      definition: "a. 行星的, 流浪的, 迁移不定的",
+    };
+    const contexts: VocabContextRecord[] = [
+      {
+        id: "ai-context",
+        vocab_id: record.id,
+        sentence: "Planetary exploration is accelerating.",
+        context_definition: "在这句话中，planetary 意为“行星的”，修饰 exploration。",
+        source_url: "https://example.com/planetary",
+        created_at: 20,
+        updated_at: 20,
+        is_dirty: true,
+      },
+      {
+        id: "fallback-context",
+        vocab_id: record.id,
+        sentence: "Another planetary mission launched.",
+        context_definition: record.definition,
+        source_url: "https://example.com/fallback",
+        created_at: 30,
+        updated_at: 30,
+        is_dirty: true,
+      },
+    ];
+
+    const [enriched] = attachDashboardContextDefinitions([record], contexts);
+
+    expect(enriched.definition).toBe(record.definition);
+    expect(enriched.contextDefinition).toBe(
+      "在这句话中，planetary 意为“行星的”，修饰 exploration。",
+    );
+  });
+
+  it("does not duplicate a dictionary fallback as an AI explanation", () => {
+    const record = {
+      ...vocab("planetary", "new", 30),
+      definition: "a. 行星的, 流浪的, 迁移不定的",
+    };
+    const contexts: VocabContextRecord[] = [{
+      id: "fallback-context",
+      vocab_id: record.id,
+      sentence: "A planetary mission launched.",
+      context_definition: record.definition,
+      source_url: "https://example.com/fallback",
+      created_at: 30,
+      updated_at: 30,
+      is_dirty: true,
+    }];
+
+    expect(attachDashboardContextDefinitions([record], contexts)[0].contextDefinition)
+      .toBeUndefined();
   });
 });

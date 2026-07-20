@@ -1,106 +1,60 @@
-# Chai / 拆 V2.0.1 项目上下文
+# Chai / 拆 V2.0.2 项目上下文
 
-> 下一次 Codex 会话的权威恢复入口。用于快速了解项目状态、架构、关键决策、已完成修复、验证结果与发布方式。
+> 下一次 Codex 会话的权威恢复入口。用于快速了解当前版本、整体架构、关键决策、已完成工作、重要文件和发布方式。
 >
-> 最后更新：2026-07-19
->
-> 当前版本：**V2.0.1**（Chrome Manifest：`2.0.1`）
+> 最后更新：2026-07-20
 
-## 1. 新会话快速入口
+## 1. 当前状态
 
-项目目录：
+- 项目：Chai（中文品牌“拆”），纯本地 Chrome Manifest V3 英文阅读扩展。
+- 本地目录：`/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0`
+- Public 仓库：<https://github.com/luqiming19820311/Chai>
+- 默认分支：`main`
+- V2.0.2 开发分支：`codex/add-coding-providers`
+- Manifest 版本：`2.0.2`
+- Release Tag：`V2.0.2`
+- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.2>
+- Chrome / Edge 安装包：`Chai-V2.0.2.zip`
+- 本地安装包目录：`/Users/luqiming/Downloads/work/codex/baitr/安装文件`
 
-```text
-/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0
-```
-
-接手后先执行：
+新会话接手后先执行：
 
 ```bash
 cd /Users/luqiming/Downloads/work/codex/baitr/Chai-2.0
 git status -sb
 git log --oneline --decorate -8
 git remote -v
+npm install
 npm run typecheck
 npm test
 npm run build
 npm run test:acceptance
 ```
 
-发布信息：
+## 2. V2.0.2 发布备注
 
-- Public 仓库：<https://github.com/luqiming19820311/Chai>
-- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.1>
-- 默认分支：`main`
-- Tag：`V2.0.1`
-- Chrome / Edge 安装包：`Chai.zip`
-- Firefox 安装包：`Chai-Firefox.zip`
-- 本地安装包目录：`/Users/luqiming/Downloads/work/codex/baitr/安装文件`
+### 新增
 
-## 2. 产品定位
+- 添加订阅制 Coding API：Kimi for Coding、GLM for Coding、MiniMax for Coding、MiMo for Coding。
+- 同时补充 GLM、MiniMax、MiMo 普通 API，共支持 12 个 Provider 入口。
+- 点击“+ 生词”时，同时收藏离线词典释义和成功返回的拆词 AI 语境解释。
+- 总览生词表同时显示词典释义与已收藏的 AI 解释；没有 AI 解释时不重复显示词典释义。
 
-Chai（中文品牌“拆”）是一个纯本地 Chrome Manifest V3 英文阅读扩展，帮助用户在当前网页内拆解英文长句、理解生词并管理学习进度。
+### 已知问题
 
-核心能力：
+- 猜字查词时的反应速度仍可能较慢。客户端已经限制输出、增加超时并取消过期请求，但实际速度仍受 Provider、模型负载、网络区域和限流影响。
 
-- 自动拆长句：本地识别复杂长句并按逻辑关系分块。
-- 标注生词：离线词典、音标、释义和词形还原。
-- 拆词：结合当前句子解释单词的语境含义。
-- 句型分析：选区优先、当前整句兜底，分析句子结构与翻译。
-- 学习管理：生词、已掌握词和每日回味。
-- 多模型支持：Gemini、ChatGPT、DeepSeek、Qwen、Kimi，并可动态获取当前 Key 可用的文本模型。
+## 3. 产品定位与范围
 
-项目无开发者后端、无账号系统。只有用户主动配置并调用第三方 LLM 时，相关文本才会从浏览器直接发送给所选 Provider。
+Chai 帮助用户在英文网页内完成三类任务：
 
-## 3. V2.0.1 发布备注
+- 阅读：自动识别复杂长句并按逻辑关系拆分。
+- 理解：离线标注生词、音标和释义，并可调用用户选择的大模型做拆词或句型分析。
+- 学习：主动收藏生词、标记掌握、查看总览和每日回味。
 
-### 修复
+项目无开发者后端、无登录、无遥测。只有用户主动配置并调用第三方 LLM 时，当前单词、句子或选区文本才会由浏览器直接发送给所选 Provider。
 
-- 修复部分单词点击“拆词”后无反应、无法显示结果的问题。
-- 修复同一交互缺陷导致“句型分析”偶发点击无反应的问题。
-- 修复 DeepSeek 动态模型目录在切换 Provider 或离开设置页后丢失，模型又回退到 `deepseek-chat` 的问题。
-- 动态模型目录继续保留，重新进入设置页后仍可切换 Flash、Pro 等已拉取模型；同一机制覆盖其他 Provider。
-
-### 性能
-
-- 缩短拆词输出并限制生成长度，减少等待时间。
-- DeepSeek 请求关闭思考模式，连接测试改为 8 token 的最小探测请求。
-- 拆词设置 15 秒超时，句型分析设置 25 秒超时，避免请求无限等待。
-- 同一标签页的新交互会中止旧的拆词或句型分析请求，避免过期请求占用连接并拖慢最新操作。
-
-## 4. V2.0.1 关键决策
-
-### 4.1 Tooltip 点击可靠性
-
-- 拆词和句型分析使用 Pointer Events，在 `pointerdown` 捕获指针、`pointerup` 执行动作。
-- 按下按钮时立即取消 Tooltip 隐藏计时，避免鼠标事件与浮层消失竞态。
-- 点击完成后，在指针没有实际移动前抑制底层单词的 hover 切换；移动超过 2px 后恢复正常 hover。
-- 键盘触发仍走 `click`，保证可访问性；拆词与句型分析保持互斥展开。
-
-### 4.2 请求并发与速度
-
-- Background 按标签页维护最新交互请求；同页后发请求会中止先发请求，不同标签页互不影响。
-- 拆词和句型分析共用带超时、支持外部 `AbortSignal` 的请求工具。
-- 拆词输出限定为 2–3 句、最多 320 token；句型分析最多 900 token。
-- DeepSeek 官方地址下显式设置 `thinking: { type: "disabled" }`，避免不必要的推理延迟。
-- Provider 的真实网络速度仍取决于用户网络、API 区域、模型负载和限流；本项目只消除客户端额外等待与重复请求。
-
-### 4.3 动态模型目录一致性
-
-- 模型目录按 Provider 分开保存于设置页模块级缓存，页面 Tab 切换或组件重新挂载不会回到静态默认目录。
-- 更新 Key、模型或测试结果时使用函数式状态更新，避免快速切换产生旧闭包覆盖新配置。
-- 当前已选模型始终并入可选项，目录刷新前不会因静态列表缺少该模型而回退。
-- 测试连接先拉取当前 Key 的真实模型目录，再使用最小生成请求验证所选模型权限。
-- Gemini API Key 通过 `x-goog-api-key` 请求头发送，任何 Provider 的 Key 都不得进入日志或 Git。
-
-### 4.4 本地优先与数据边界
-
-- 自动扫描、基础拆句、生词过滤、词形还原、音标和释义优先使用本地逻辑与离线数据。
-- API Key 仅写入 `chrome.storage.local`；非敏感偏好使用 `chrome.storage.sync`。
-- 不新增后端、登录、遥测、公共消息结构或 IndexedDB schema。
-- Tooltip 结果使用页面级缓存，不写入难句库或 IndexedDB。
-
-## 5. 整体架构
+## 4. 整体架构
 
 ```text
 英文网页
@@ -108,134 +62,178 @@ Chai（中文品牌“拆”）是一个纯本地 Chrome Manifest V3 英文阅�
   ▼
 Content Script（src/content）
   ├─ DOM 扫描与 MutationObserver 增量处理
-  ├─ 本地拆句、词汇档位、lemma 与离线释义
-  ├─ 单词 Tooltip / Pointer Action Binding
-  ├─ 拆词 / 句型分析互斥面板与页面缓存
+  ├─ 本地长句识别、拆分、词形还原和离线释义
+  ├─ Tooltip、发音、拆词、句型分析、生词与掌握操作
+  ├─ 页面级拆词缓存和过期响应保护
   └─ chrome.runtime.sendMessage
           │
           ▼
 Background Service Worker（src/background）
   ├─ 全局、站点和标签页状态协调
-  ├─ LatestRequest：同页最新请求优先
-  ├─ 拆句、拆词、句型分析消息处理
-  ├─ Provider 请求与批处理队列
-  └─ 学习记录与词汇状态同步
-          │
-          ├─ chrome.storage.sync：非敏感偏好
-          ├─ chrome.storage.local：API Key、knownWords、统计
-          ├─ chrome.storage.session：标签页暂停状态
-          └─ IndexedDB openen-data：学习与词汇数据
+  ├─ 同标签页最新分析请求优先与 AbortSignal
+  ├─ Provider 请求、连接测试和模型目录
+  ├─ 生词、语境和学习记录写入
+  └─ IndexedDB / chrome.storage 协调
+
+Popup（src/popup）
+  └─ 总开关、站点开关、拆分力度和显示方式
 
 Options（src/options，React）
-  ├─ 总览：生词/已掌握统计、迁移、删除、刷新
-  ├─ 每日回味：今日生词与今日掌握
-  └─ 设置：Provider、动态模型目录、连接测试、外观
+  ├─ 总览：生词/已掌握统计、AI 解释、迁移、删除、刷新
+  ├─ 每日回味：今日加入与今日掌握
+  └─ 设置：Provider、模型、连接测试、主题
 ```
 
-### 5.1 构建边界
+### 4.1 构建边界
 
 - Background Service Worker 使用 ESM，满足 MV3 `type: module`。
 - Content Script、Popup、Options 使用 IIFE，避免 Chrome Content Script ESM 限制。
 - `build.mjs` 使用 ESBuild，并复制 HTML、CSS、图标和 `data/*.json` 到 `dist/`。
-- 发布 ZIP 必须以 `manifest.json` 为根目录文件，不能额外嵌套 `dist/`。
+- 发布 ZIP 直接打包 `dist/` 内容，`manifest.json` 必须位于 ZIP 根目录。
 
-### 5.2 数据存储
+### 4.2 存储边界
 
-- IndexedDB `openen-data`：`vocab`、`vocab_contexts`、`sentences`、`pending_sentences`、`learning_records`、`patterns`、`pattern_examples`、`settings`、`weekly_reports`、`review_items`、`wallpaper_records`。
-- `chrome.storage.local`：API Key、已掌握词快照和本地统计。
-- `chrome.storage.sync`：主题、显示模式、词汇档位、Provider 和模型等非敏感偏好。
+- IndexedDB `openen-data`：`vocab`、`vocab_contexts`、`patterns`、`pattern_examples`、`learning_records`、`settings`、`weekly_reports`、`review_items`、`wallpaper_records`、`pending_sentences`。
+- `chrome.storage.local`：API Key、已掌握词快照和本地状态。
+- `chrome.storage.sync`：主题、显示方式、词汇档位、Provider 和模型等非敏感偏好。
+- `chrome.storage.session`：标签页暂停状态。
 
-## 6. 已完成部分
+## 5. 关键决策
 
-### V2.0.1
+### 5.1 本地优先
 
-- 完成 Tooltip 点击链路重构，修复拆词和句型分析偶发失效。
-- 增加同标签页请求取消、统一超时与过期响应保护。
-- 优化 DeepSeek 连接测试和生成参数，减少额外推理与响应体开销。
-- 修复动态模型目录和模型选择在 Provider 切换、设置页重新进入时回退。
-- 将相同模型配置更新机制用于 Gemini、ChatGPT、DeepSeek、Qwen、Kimi。
-- 扩充单元测试与真实浏览器验收，覆盖重复点击、连续多词、拆词后句型分析、模型目录切换和重新进入设置页。
+- 自动扫描、基础拆句、生词过滤、词形还原、音标和词典释义优先使用本地代码与离线数据。
+- API Key 只写入 `chrome.storage.local`，不得进入 URL、同步存储、日志或仓库。
+- Gemini Key 使用 `x-goog-api-key` 请求头发送。
 
-### V2.0.0 基线
+### 5.2 Provider 统一注册
 
-- 产品品牌统一为“拆”，公开项目名升级为 Chai，视觉强调色统一为绿色。
-- 离线数据改为扩展静态资源按需加载，避免大词典进入 JS bundle。
-- Gemini API Key 改为请求头传递。
-- 修复重复待分析句、掌握状态同步和本地日期问题。
-- 保留自动拆句、三档力度、三档显示方式、八档词汇标注、学习管理和五家 LLM Provider。
+- `src/shared/providers.ts` 是 Provider 标签、Endpoint、默认模型、订阅属性和目录策略的单一来源。
+- 普通 API 与 Coding / Token Plan API 使用独立配置槽，Key、模型和验证状态不能互相覆盖。
+- Kimi for Coding 使用固定官方模型清单；GLM、MiniMax、MiMo 使用各自国内 Endpoint 拉取文本模型。
+- Coding 入口必须保留订阅标识、专用 Key 提示和用途限制说明。
+- 上游 HTTP 错误统一映射，不向页面或 Tooltip 暴露响应正文。
+
+### 5.3 Tooltip 交互与请求并发
+
+- 拆词与句型分析使用 Pointer Events，保持互斥展开，并阻止按钮下方标注词抢占 hover。
+- 句型分析坚持“选区优先，当前整句兜底”。
+- 同一标签页的新分析会取消旧请求；不同标签页互不影响。
+- 拆词结果使用页面级缓存；切词、失败或过期响应必须清空当前可收藏解释，避免串词。
+- 拆词默认限制输出并设置超时；GLM 使用更高 token 上限和更长超时。Provider 实际响应速度仍不可由客户端完全控制。
+
+### 5.4 生词与 AI 解释分层保存
+
+- 用户点击“+ 生词”才设置 `saved_at`，自动 encounter 不能进入主动生词统计。
+- `vocab.definition` 始终保存离线词典释义。
+- `vocab_contexts.context_definition` 优先保存当前成功的拆词 AI 解释；没有 AI 解释时回退为词典释义。
+- 收藏动作不额外请求或等待 AI；缓存命中的成功解释也可以收藏。
+- 不修改 IndexedDB 版本或表结构，不迁移历史数据。
+- 总览从 `vocab_contexts` 读取最近一次有效、且不同于词典回退值的语境解释，并以“AI 解释”展示。
+- 每日回味仍只显示简短词典释义，避免改变既有复习布局。
+
+### 5.5 发布与交接
+
+- `project-context.md` 是规范文件名；用户口述的 `project -context.md` 不另建重复文件。
+- 版本号必须在 `manifest.json`、Tag、Release 标题、安装包和本文件中一致。
+- 不提交 `.env`、API Key、`node_modules`、`dist`、本地 ZIP 或 `_local`。
+
+## 6. V2.0.2 已完成部分
+
+### Provider 与设置
+
+- Provider 从 5 个扩展到 12 个，新增 Kimi/GLM/MiniMax/MiMo 的普通或 Coding 入口。
+- 设置页按两组排列 Provider；订阅入口显示“订阅”标识和官方用途限制。
+- 旧配置读取时自动补齐新 Provider，不覆盖已有 Key 与模型。
+- 动态模型目录按 Provider 隔离缓存，切换 Provider 或重新进入设置页不会回退到错误模型。
+- 新增文本模型过滤和安全错误映射；连接测试使用最小生成请求。
+
+### 生词 AI 解释
+
+- Tooltip 保存当前“单词 + 原句”的成功 AI 解释，缓存命中同样有效。
+- 切词、失败和过期响应会清空解释快照，避免把上一词解释写到下一词。
+- `addToVocab` 内部消息增加可选 `explanation`，后台映射为 `contextDefinition`。
+- 数据库事务分别保存词典释义和 AI 语境解释；无 AI 时安全回退。
+- 总览生词卡保留词典释义，并新增长文本可换行的 AI 解释区域。
+
+### 回归与稳定性
+
+- 保留 Tooltip 发音、句型分析、掌握、生词、缓存和点击防串词行为。
+- 保留总览刷新、批量掌握、移回生词、删除和已掌握同步逻辑。
+- 保留每日回味原有双栏和简短词典释义布局。
+- 浏览器验收使用本地模拟模型验证“拆词 → 缓存 → + 生词 → IndexedDB → 总览展示”完整链路。
 
 ## 7. 重要文件修改记录
 
-### Tooltip 与交互
+### Provider 与配置
 
-- `src/content/word-tooltip-actions.ts`：Pointer Events 动作绑定、指针捕获、点击后 hover 抑制和键盘回退。
-- `src/content/word-tooltip.ts`：接入统一动作绑定，取消隐藏竞态，保持拆词与句型分析互斥。
-- `src/content/word-tooltip-view.ts`：补充 Tooltip 动作目标判断。
+- `src/shared/providers.ts`：12 个 Provider 的类型、顺序、Endpoint、默认模型、订阅和目录策略。
+- `src/shared/provider-errors.ts`：安全的 HTTP 错误分类和提示。
+- `src/shared/analysis-types.ts`：拆词与句型分析响应类型。
+- `src/shared/types.ts`：共享类型转出与内部消息定义。
+- `src/shared/config-storage.ts`：普通/Coding Provider 配置补齐与独立 Key 存储。
+- `src/shared/provider-models.ts`：模型过滤、动态目录和当前模型保留。
+- `src/shared/llm-connection.ts`：各 Provider 连接测试和最小请求。
+- `src/shared/llm-adapter.ts`：Provider 请求参数和结构化输出。
+- `src/options/constants.ts`、`src/options/tabs/Settings.tsx`、`options.css`：两组 Provider、订阅标识、专用提示和设置样式。
 
-### 请求与性能
+### 拆词收藏
 
-- `src/background/latest-request.ts`：按页面中止过期交互请求。
-- `src/background/index.ts`：拆词、句型分析接入最新请求控制与 `AbortSignal`。
-- `src/background/word-analysis-handler.ts`、`sentence-structure-handler.ts`：向共享分析函数传递取消信号。
-- `src/shared/llm-request.ts`：统一请求超时和调用方中止处理。
-- `src/shared/llm-connection.ts`：最小连接探测，DeepSeek 关闭思考模式。
-- `src/shared/llm-adapter.ts`：生成长度限制、DeepSeek 非思考参数和 Provider 对应 token 字段。
-- `src/shared/word-analysis.ts`：拆词提示压缩为 2–3 句，15 秒超时、320 token。
-- `src/shared/sentence-structure-analysis.ts`：25 秒超时、900 token。
+- `src/content/word-tooltip.ts`：维护可收藏 AI 解释快照，并随 `addToVocab` 发送。
+- `src/content/word-tooltip-view.ts`：校验解释与当前单词、原句一致且非空。
+- `src/background/index.ts`：转发 `explanation` 到数据库输入。
+- `src/shared/db.ts`：在同一事务中保存词典释义和 AI 语境解释。
+- `src/options/dashboard-vocab.ts`：选择最近一次有效语境解释并保持词典释义不变。
+- `src/options/hooks/useDashboardData.ts`：同时读取 `vocab` 与 `vocab_contexts`。
+- `src/options/components/VocabPill.tsx`、`src/options/tabs/Dashboard.tsx`、`options.css`：总览显示可换行 AI 解释。
 
-### 设置与动态模型
+### 测试与文档
 
-- `src/options/hooks/useConfig.ts`：支持函数式 LLM 配置更新，避免旧状态覆盖。
-- `src/options/logic.ts`：集中合并单个 Provider 配置。
-- `src/options/tabs/Settings.tsx`：保留动态模型目录、稳定 Provider 切换、改用最小连接测试。
-- `src/shared/provider-models.ts`：模型目录更新、当前模型合并与可用模型选择。
+- `src/__tests__/word-tooltip-view.test.ts`：成功、缓存、空白、失败、切词和过期解释回归。
+- `src/__tests__/db.test.ts`：词典/AI 分层、回退和重复遇词回归。
+- `src/__tests__/dashboard-vocab.test.ts`：总览语境合并和词典回退去重。
+- `src/__tests__/config-storage.test.ts`、`provider-models.test.ts`、`llm-connection.test.ts` 等：新增 Provider 配置与模型回归。
+- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收。
+- `docs/architecture.md`、`docs/design.md`、`docs/testing.md`：同步架构、设计和测试约定。
+- `manifest.json`：版本更新为 `2.0.2`。
 
-### 测试与版本
+## 8. 验证门禁
 
-- `manifest.json`：版本更新为 `2.0.1`。
-- `src/__tests__/latest-request.test.ts`、`llm-request.test.ts`、`llm-connection.test.ts`：新增并发、超时和连接探测测试。
-- `src/__tests__/word-tooltip-view.test.ts`、`word-analysis.test.ts`、`sentence-structure-analysis.test.ts`：补充交互与请求参数回归。
-- `src/__tests__/options-state.test.ts`、`provider-models.test.ts`：补充模型目录持久和 Provider 隔离回归。
-- `tests/acceptance/browser-test.mjs`：增加连续单词拆词、句型分析、模型切换和设置页重新进入验收。
-
-## 8. 验证与发布
-
-发布门禁：
+发布前必须运行：
 
 ```bash
 npm run typecheck
 npm test
-npm run build
+npm run release
 npm run test:acceptance
 git diff --check
+unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.2.zip
 ```
 
-V2.0.1 当前验证结果：
+V2.0.2 验证基线：
 
 - TypeScript 类型检查通过。
-- 347 项单元测试通过。
-- Chrome 真实浏览器验收连续两轮通过。
-- `npm run release` 通过，Chrome 与 Firefox 包完成构建。
-- ZIP 完整性通过，Chrome 解压目录与 `dist/` 一致，`manifest.json` 位于根目录。
+- 34 个测试文件、409 个单元测试通过。
+- Chrome 真实浏览器验收通过，包含新增生词 AI 解释和全部相邻功能。
+- ZIP 必须通过完整性检查，且解压目录与最终 `dist/` 一致。
 
 ## 9. Git 与发布策略
 
-- 开发/发布分支：`main`。
-- Public `origin`：`https://github.com/luqiming19820311/Chai.git`。
-- 历史远程：`legacy`、`legacy-v1.0.3`、`legacy-v1.0.4`。
-- V2.0.1 使用 Tag `V2.0.1`，Release 标题为 `Chai V2.0.1`。
-- Release 附件名为 `Chai.zip` 和 `Chai-Firefox.zip`。
-- 版本号在 `manifest.json`、Tag、Release 标题和本文件中保持一致。
-- 不提交 `.env`、API Key、`node_modules`、`dist`、本地 ZIP 或 `_local`。
+- `origin`：`https://github.com/luqiming19820311/Chai.git`
+- Public 仓库默认分支：`main`
+- V2.0.2 源分支：`codex/add-coding-providers`
+- Tag：`V2.0.2`
+- Release 标题：`Chai V2.0.2`
+- Release 附件：`Chai-V2.0.2.zip`
+- Commit message 使用英文类型和中文描述。
 
 ## 10. 下一会话注意事项
 
-- 用户口述的 `project -context.md` 对应本规范文件 `project-context.md`；不要创建重复的空格文件名。
-- Tooltip 拆词与句型分析必须互斥；选区优先、当前整句兜底。
-- Pointer 动作不能改回只依赖普通 `click`，否则会重新出现浮层消失和底层 hover 竞态。
-- 动态模型目录必须按 Provider 隔离并在设置页重新进入后保留。
-- 同标签页的新分析必须取消旧请求；不同标签页互不影响。
-- API Key 不得进入 URL、同步存储、日志或仓库。
-- 自动 encounter 不能计入主动生词；`saved_at` 是主动保存边界。
-- 修改公共 API、数据结构或 IndexedDB schema 前需要先征得用户确认。
-- 修改后至少运行类型检查、单元测试、构建和 Chrome 浏览器验收。
+- 优先读取本文件，再核对 `git status -sb`、Tag、Release 和远程默认分支。
+- 猜字查词速度较慢是当前已知问题；先测量 Provider 请求耗时、模型输出长度、超时、重复请求和用户网络，不要只改前端动画。
+- 新 Provider 必须继续从共享 registry 派生，不能在设置页重复硬编码。
+- 普通版与 Coding 订阅版的 Key、模型、Endpoint 和用途提示必须保持隔离。
+- Tooltip 拆词与句型分析必须互斥；选区优先、整句兜底和过期响应保护不能移除。
+- 收藏时词典释义与 AI 解释必须分别存储；总览同时显示，每日回味不扩展长解释。
+- 不修改 IndexedDB schema；如确需修改公共数据结构或 schema，先征得用户确认。
+- 修改后至少运行类型检查、单元测试、构建和完整 Chrome 验收。

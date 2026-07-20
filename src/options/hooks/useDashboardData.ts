@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import type { VocabRecord } from "../../shared/types.ts";
-import { deleteVocabRecords, moveVocabRecords, vocabDAO } from "../../shared/db.ts";
+import { deleteVocabRecords, moveVocabRecords, vocabContextDAO, vocabDAO } from "../../shared/db.ts";
 import { EXAMPLE_DASHBOARD } from "../exampleData.ts";
-import { summarizeEnrichedDashboardVocab } from "../dashboard-vocab.ts";
+import {
+  attachDashboardContextDefinitions,
+  summarizeEnrichedDashboardVocab,
+  type DashboardVocabRecord,
+} from "../dashboard-vocab.ts";
 import { fillMissingWordDetails, initializeWordDetails } from "../word-details.ts";
 import { syncKnownWordsStorage } from "../../shared/mastered-words.ts";
 
 export interface DashboardSnapshot {
   totalWords: number;
   masteredWords: number;
-  vocab: VocabRecord[];
+  vocab: DashboardVocabRecord[];
   loading: boolean;
 }
 
@@ -40,7 +43,10 @@ export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): D
     if (!db) return false;
 
     try {
-      const allVocab = await vocabDAO.getAll(db);
+      const [allVocab, contexts] = await Promise.all([
+        vocabDAO.getAll(db),
+        vocabContextDAO.getAll(db),
+      ]);
       const enriched = allVocab.map(fillMissingWordDetails);
       const changed = enriched.filter((record, index) =>
         record.phonetic !== allVocab[index].phonetic || record.definition !== allVocab[index].definition,
@@ -50,8 +56,10 @@ export function useDashboardData(db: IDBDatabase | null, isExample?: boolean): D
         definition: record.definition,
       })));
 
+      const summary = summarizeEnrichedDashboardVocab(enriched);
       setData({
-        ...summarizeEnrichedDashboardVocab(enriched),
+        ...summary,
+        vocab: attachDashboardContextDefinitions(summary.vocab, contexts),
         loading: false,
       });
       return true;

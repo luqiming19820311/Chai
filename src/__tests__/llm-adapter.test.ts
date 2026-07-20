@@ -100,6 +100,15 @@ describe("buildOpenAIRequest", () => {
     expect(url).toBe("https://api.example.com/v1/chat/completions");
   });
 
+  it.each([
+    "https://open.bigmodel.cn/api/paas/v4",
+    "https://open.bigmodel.cn/api/coding/paas/v4",
+  ])("GLM 正式请求不在 v4 后重复追加 /v1: %s", (baseUrl) => {
+    const { url } = buildOpenAIRequest("test", { ...openaiConfig, baseUrl });
+
+    expect(url).toBe(`${baseUrl}/chat/completions`);
+  });
+
   it("请求体符合 OpenAI chat completions schema", () => {
     const { body } = buildOpenAIRequest("test prompt", openaiConfig);
     expect(body.model).toBe("gpt-4o-mini");
@@ -125,6 +134,20 @@ describe("buildOpenAIRequest", () => {
     });
 
     expect(body.thinking).toEqual({ type: "disabled" });
+  });
+
+  it.each([
+    "https://open.bigmodel.cn/api/paas/v4",
+    "https://open.bigmodel.cn/api/coding/paas/v4",
+  ])("GLM 正式请求关闭思考模式: %s", (baseUrl) => {
+    const { body } = buildOpenAIRequest("test", {
+      ...openaiConfig,
+      baseUrl,
+      model: "glm-4.5",
+    }, 1024);
+
+    expect(body.thinking).toEqual({ type: "disabled" });
+    expect(body.max_tokens).toBe(1024);
   });
 });
 

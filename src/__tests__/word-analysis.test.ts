@@ -27,7 +27,15 @@ const openaiConfig: LLMConfig = {
   model: "openai-test",
 };
 
+const glmConfig: LLMConfig = {
+  format: "openai-compatible",
+  apiKey: "glm-key",
+  baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+  model: "glm-4.5",
+};
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -84,6 +92,42 @@ describe("analyzeWord", () => {
     await expect(analyzeWord(input, openaiConfig)).resolves.toBe("OpenAI 讲解。");
     const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body)).max_tokens).toBe(320);
+  });
+
+  it("GLM 拆词使用非思考模式和更充足的输出预算", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: '{"explanation":"GLM 讲解。"}' } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(analyzeWord(input, glmConfig)).resolves.toBe("GLM 讲解。");
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.thinking).toEqual({ type: "disabled" });
+    expect(body.max_tokens).toBe(1024);
+  });
+
+  it("GLM 拆词等待 25 秒后才报告超时", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("aborted", "AbortError"));
+      });
+    })));
+
+    let failure: unknown;
+    const request = analyzeWord(input, glmConfig).catch((error: unknown) => {
+      failure = error;
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(aborted).toBe(false);
+    expect(failure).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await request;
+    expect(aborted).toBe(true);
+    expect(failure).toEqual(new Error("模型请求超时，请重试"));
   });
 
   it("对空响应和 HTTP 失败抛出标准错误", async () => {

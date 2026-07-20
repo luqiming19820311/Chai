@@ -16,6 +16,7 @@ import {
   migrateLLMConfig,
   normalizeConfig,
   DEFAULT_PROVIDERS,
+  PROVIDER_KEYS,
   PROVIDER_META,
 } from "../shared/types.ts";
 import type {
@@ -33,7 +34,7 @@ import {
   vocabDAO,
   DB_NAME,
 } from "../shared/db.ts";
-import { PATTERN_LABELS, PROVIDER_INFO } from "../options/constants.ts";
+import { PATTERN_LABELS, PROVIDER_GROUPS, PROVIDER_INFO } from "../options/constants.ts";
 
 // ========== resolveLLMConfig ==========
 
@@ -105,6 +106,29 @@ describe("resolveLLMConfig", () => {
     const result = resolveLLMConfig(multi);
     expect(result.format).toBe("openai-compatible");
     expect(result.baseUrl).toBe("https://api.moonshot.cn");
+  });
+
+  it.each([
+    ["kimi_coding", "https://api.kimi.com/coding", "kimi-for-coding"],
+    ["minimax", "https://api.minimaxi.com", "MiniMax-M2.7"],
+    ["minimax_coding", "https://api.minimaxi.com", "MiniMax-M2.7"],
+    ["mimo", "https://api.xiaomimimo.com", "mimo-v2.5"],
+    ["mimo_coding", "https://token-plan-cn.xiaomimimo.com", "mimo-v2.5"],
+  ] as const)("resolves %s with its domestic endpoint", (provider, baseUrl, model) => {
+    const multi: LLMMultiConfig = {
+      activeProvider: provider,
+      providers: {
+        ...DEFAULT_PROVIDERS,
+        [provider]: { apiKey: "provider-key", model },
+      },
+    };
+
+    expect(resolveLLMConfig(multi)).toEqual({
+      format: "openai-compatible",
+      apiKey: "provider-key",
+      baseUrl,
+      model,
+    });
   });
 });
 
@@ -418,28 +442,59 @@ describe("Constants completeness", () => {
     }
   });
 
-  it("PROVIDER_INFO covers all 5 providers", () => {
-    const providers: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
-    for (const key of providers) {
+  it("PROVIDER_INFO covers all 12 providers", () => {
+    expect(PROVIDER_KEYS).toHaveLength(12);
+    for (const key of PROVIDER_KEYS) {
       expect(PROVIDER_INFO[key]).toBeDefined();
       expect(PROVIDER_INFO[key].models.length).toBeGreaterThan(0);
       expect(PROVIDER_INFO[key].hint.length).toBeGreaterThan(0);
     }
   });
 
-  it("PROVIDER_META covers all 5 providers", () => {
-    const providers: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
-    for (const key of providers) {
+  it("groups existing and new providers into two ordered rows", () => {
+    expect(PROVIDER_GROUPS).toEqual([
+      ["gemini", "chatgpt", "deepseek", "qwen", "kimi", "glm", "glm_coding"],
+      ["kimi_coding", "minimax", "minimax_coding", "mimo", "mimo_coding"],
+    ]);
+    expect(PROVIDER_INFO.kimi_coding.keyPlaceholder).toContain("Kimi Code");
+    expect(PROVIDER_INFO.minimax_coding.keyPlaceholder).toContain("sk-cp-");
+    expect(PROVIDER_INFO.mimo_coding.keyPlaceholder).toContain("tp-");
+    expect(PROVIDER_INFO.glm.keyPlaceholder).toContain("智谱");
+    expect(PROVIDER_INFO.glm_coding.keyPlaceholder).toContain("GLM Coding");
+    expect(PROVIDER_INFO.kimi_coding.subscriptionNotice).toContain("编程工具场景");
+    expect(PROVIDER_INFO.mimo_coding.subscriptionNotice).toContain("服务条款");
+    expect(PROVIDER_INFO.glm_coding.subscriptionNotice).toContain("官方支持的编程工具");
+  });
+
+  it("PROVIDER_META covers all 12 providers", () => {
+    for (const key of PROVIDER_KEYS) {
       expect(PROVIDER_META[key]).toBeDefined();
       expect(PROVIDER_META[key].label).toBeDefined();
       expect(["gemini", "openai-compatible"]).toContain(PROVIDER_META[key].format);
+      expect(["remote", "static"]).toContain(PROVIDER_META[key].modelCatalog);
     }
+    expect(PROVIDER_META.kimi_coding.modelCatalog).toBe("static");
+    expect(PROVIDER_META.kimi_coding.subscription).toBe(true);
+    expect(PROVIDER_META.minimax.subscription).toBe(false);
+    expect(PROVIDER_META.minimax_coding.subscription).toBe(true);
+    expect(PROVIDER_META.mimo.subscription).toBe(false);
+    expect(PROVIDER_META.mimo_coding.subscription).toBe(true);
+    expect(PROVIDER_META.glm.baseUrl).toBe("https://open.bigmodel.cn/api/paas/v4");
+    expect(PROVIDER_META.glm.subscription).toBe(false);
+    expect(PROVIDER_META.glm_coding.baseUrl).toBe("https://open.bigmodel.cn/api/coding/paas/v4");
+    expect(PROVIDER_META.glm_coding.subscription).toBe(true);
   });
 
   it("DEFAULT_PROVIDERS has default model for each provider", () => {
-    const providers: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
-    for (const key of providers) {
+    for (const key of PROVIDER_KEYS) {
       expect(DEFAULT_PROVIDERS[key].model.length).toBeGreaterThan(0);
     }
+    expect(DEFAULT_PROVIDERS.kimi_coding.model).toBe("kimi-for-coding");
+    expect(DEFAULT_PROVIDERS.minimax.model).toBe("MiniMax-M2.7");
+    expect(DEFAULT_PROVIDERS.minimax_coding.model).toBe("MiniMax-M2.7");
+    expect(DEFAULT_PROVIDERS.mimo.model).toBe("mimo-v2.5");
+    expect(DEFAULT_PROVIDERS.mimo_coding.model).toBe("mimo-v2.5");
+    expect(DEFAULT_PROVIDERS.glm.model).toBe("glm-5.2");
+    expect(DEFAULT_PROVIDERS.glm_coding.model).toBe("GLM-4.7");
   });
 });

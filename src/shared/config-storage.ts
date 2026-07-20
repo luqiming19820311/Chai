@@ -1,5 +1,5 @@
 import type { BaitConfig, ProviderKey } from "./types.ts";
-import { DEFAULT_CONFIG, normalizeConfig } from "./types.ts";
+import { DEFAULT_CONFIG, PROVIDER_KEYS, normalizeConfig } from "./types.ts";
 
 export const LOCAL_API_KEYS_KEY = "llmApiKeys";
 
@@ -8,11 +8,9 @@ export interface StorageAreaLike {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
-const PROVIDERS: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
-
 function stripApiKeys(config: BaitConfig): BaitConfig {
   const providers = { ...config.llm.providers };
-  for (const provider of PROVIDERS) {
+  for (const provider of PROVIDER_KEYS) {
     providers[provider] = { ...providers[provider], apiKey: "" };
   }
   return {
@@ -24,7 +22,7 @@ function stripApiKeys(config: BaitConfig): BaitConfig {
 
 function collectApiKeys(config: BaitConfig): Partial<Record<ProviderKey, string>> {
   const keys: Partial<Record<ProviderKey, string>> = {};
-  for (const provider of PROVIDERS) {
+  for (const provider of PROVIDER_KEYS) {
     const apiKey = config.llm.providers[provider].apiKey;
     if (apiKey) keys[provider] = apiKey;
   }
@@ -46,7 +44,7 @@ export async function loadStoredConfig(
     : {};
   const providers = { ...syncedConfig.llm.providers };
 
-  for (const provider of PROVIDERS) {
+  for (const provider of PROVIDER_KEYS) {
     const localKey = localKeys[provider];
     providers[provider] = {
       ...providers[provider],
@@ -61,7 +59,7 @@ export async function loadStoredConfig(
     llm: { ...syncedConfig.llm, providers },
   };
 
-  const hasLegacySyncedKey = PROVIDERS.some(
+  const hasLegacySyncedKey = PROVIDER_KEYS.some(
     provider => syncedConfig.llm.providers[provider].apiKey !== "",
   );
   if (hasLegacySyncedKey) {

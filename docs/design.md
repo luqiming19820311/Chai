@@ -189,7 +189,9 @@
 |------|------|
 | Tab 名 | 设置 |
 | API Key 区标题 | API Key |
-| Provider 列表 | Gemini / ChatGPT / DeepSeek / Qwen / Kimi |
+| Provider 第一行 | Gemini / ChatGPT / DeepSeek / Qwen / Kimi / GLM / GLM for Coding |
+| Provider 第二行 | Kimi for Coding / MiniMax / MiniMax for Coding / MiMo / MiMo for Coding |
+| 订阅标识 | 四个 Coding Provider 显示轻量「订阅」标识和用途限制提示 |
 | Key 输入标签 | {Provider} API Key |
 | Key 安全提示 | 你的 Key 只存在本地，不会上传到任何地方 |
 | Key 验证成功 | ✓ 已验证 |
@@ -659,7 +661,8 @@ Options 页的四个 Tab（总览、每日回味、难句集、设置）共享�
 - **内边距**：40px 48px
 - **API Key 区**：
   - 绿色小标题
-  - 毛玻璃卡片内：Provider 按钮行（Gemini / ChatGPT / DeepSeek / Qwen / Kimi）→ Key 输入 + 验证状态 → 模型选择 → 提示文字
+  - 毛玻璃卡片内：两组 Provider 按钮（第一组 7 项 / 第二组 5 项）→ Key 输入 + 验证状态 → 模型选择 → 提示文字
+  - Kimi / GLM / MiniMax / MiMo 的普通版与 Coding 版为独立入口；窄屏时每组可自然换行
 - **显示区**：母语选择 + 默认拆句力度（三段）+ 默认显示方式（三段）
 - **数据区**：本地数据统计 + 导出 JSON + 危险操作（清空/重置）
 - **保存**：绿色按钮 + 已保存反馈

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWordTooltipMarkup,
+  getVocabExplanationForSave,
   getWordExplanationCacheKey,
   isTooltipActionTarget,
   shouldScheduleTooltipHide,
@@ -70,6 +71,19 @@ describe("buildWordTooltipMarkup", () => {
     expect(noKey).toContain("n. 星座；群；一批");
     expect(failed).toContain("深度讲解暂时加载失败");
   });
+
+  it.each([
+    ["timeout", "AI 响应超时"],
+    ["permission_error", "API Key 或模型权限不可用"],
+    ["quota_error", "套餐额度不足或请求过于频繁"],
+    ["model_error", "当前模型不可用"],
+    ["invalid_response", "AI 返回格式暂时无法识别"],
+  ] as const)("显示安全的失败提示 %s", (fallbackReason, message) => {
+    const html = buildWordTooltipMarkup({ ...baseView, mode: "fallback", fallbackReason });
+
+    expect(html).toContain(message);
+    expect(html).toContain("n. 星座；群；一批");
+  });
 });
 
 describe("word tooltip request helpers", () => {
@@ -102,5 +116,28 @@ describe("word tooltip request helpers", () => {
     expect(shouldApplyWordExplanation(4, 3, "word", "word", target, target)).toBe(false);
     expect(shouldApplyWordExplanation(3, 3, "other", "word", target, target)).toBe(false);
     expect(shouldApplyWordExplanation(3, 3, "word", "word", otherTarget, target)).toBe(false);
+  });
+
+  it("收藏当前单词时携带同一词句已成功返回的讲解，包括缓存命中", () => {
+    const response = {
+      word: "guest",
+      sentence: "Guest codes expire at checkout.",
+      text: "guest 在这里指临时访客。",
+    };
+    const cached = { ...response, text: "guest 的缓存语境讲解。" };
+
+    expect(getVocabExplanationForSave(response, "guest", response.sentence))
+      .toBe("guest 在这里指临时访客。");
+    expect(getVocabExplanationForSave(cached, "guest", cached.sentence))
+      .toBe("guest 的缓存语境讲解。");
+  });
+
+  it.each([
+    [undefined, "guest", "Guest codes expire at checkout."],
+    [{ word: "guest", sentence: "Guest codes expire at checkout.", text: "  " }, "guest", "Guest codes expire at checkout."],
+    [{ word: "guest", sentence: "Guest codes expire at checkout.", text: "已成功讲解" }, "other", "Guest codes expire at checkout."],
+    [{ word: "guest", sentence: "Guest codes expire at checkout.", text: "已成功讲解" }, "guest", "A different sentence."],
+  ] as const)("失败、空白或切换词句时收藏不携带讲解", (response, word, sentence) => {
+    expect(getVocabExplanationForSave(response, word, sentence)).toBeUndefined();
   });
 });

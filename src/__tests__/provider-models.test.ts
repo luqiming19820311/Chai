@@ -14,6 +14,12 @@ describe("provider model catalog", () => {
     ["deepseek", "https://api.deepseek.com/models"],
     ["qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1/models"],
     ["kimi", "https://api.moonshot.cn/v1/models"],
+    ["minimax", "https://api.minimaxi.com/v1/models"],
+    ["minimax_coding", "https://api.minimaxi.com/v1/models"],
+    ["mimo", "https://api.xiaomimimo.com/v1/models"],
+    ["mimo_coding", "https://token-plan-cn.xiaomimimo.com/v1/models"],
+    ["glm", "https://open.bigmodel.cn/api/paas/v4/models"],
+    ["glm_coding", "https://open.bigmodel.cn/api/coding/paas/v4/models"],
   ] as const)("builds the %s model-list request", (provider, expectedUrl) => {
     const request = buildModelListRequest(provider, "secret-key");
 
@@ -48,6 +54,12 @@ describe("provider model catalog", () => {
     ["deepseek", ["deepseek-v4-flash", "deepseek-v4-pro", "embedding-model"], ["deepseek-v4-flash", "deepseek-v4-pro"]],
     ["qwen", ["qwen3.7-max", "qwen-image", "deepseek-v4-pro"], ["qwen3.7-max"]],
     ["kimi", ["kimi-k3", "moonshot-v1-8k", "other-model"], ["kimi-k3", "moonshot-v1-8k"]],
+    ["minimax", ["MiniMax-M2.7", "MiniMax-M2.7-highspeed", "speech-2.8-hd"], ["MiniMax-M2.7", "MiniMax-M2.7-highspeed"]],
+    ["minimax_coding", ["MiniMax-M2.7", "MiniMax-M2.7-highspeed", "image-01"], ["MiniMax-M2.7", "MiniMax-M2.7-highspeed"]],
+    ["mimo", ["mimo-v2.5", "mimo-v2.5-pro", "mimo-v2.5-asr", "mimo-v2.5-tts"], ["mimo-v2.5", "mimo-v2.5-pro"]],
+    ["mimo_coding", ["mimo-v2.5", "mimo-v2.5-pro", "mimo-v2.5-tts-voiceclone"], ["mimo-v2.5", "mimo-v2.5-pro"]],
+    ["glm", ["glm-5.2", "glm-4.7", "glm-4.6v", "embedding-3"], ["glm-5.2", "glm-4.7"]],
+    ["glm_coding", ["GLM-5.1", "GLM-4.7", "GLM-4.6V", "cogview-4"], ["GLM-5.1", "GLM-4.7"]],
   ] as const)("filters %s chat models", (provider, ids, expected) => {
     expect(parseProviderModels(provider, { data: ids.map(id => ({ id })) })).toEqual(expected);
   });
@@ -77,6 +89,13 @@ describe("provider model catalog", () => {
       deepseek: ["deepseek-chat"],
       qwen: ["qwen-default"],
       kimi: ["kimi-default"],
+      kimi_coding: ["kimi-for-coding"],
+      minimax: ["MiniMax-M2.7"],
+      minimax_coding: ["MiniMax-M2.7"],
+      mimo: ["mimo-v2.5"],
+      mimo_coding: ["mimo-v2.5"],
+      glm: ["glm-5.2"],
+      glm_coding: ["GLM-4.7"],
     };
 
     const updated = updateModelCatalog(
@@ -94,5 +113,12 @@ describe("provider model catalog", () => {
 
     await expect(fetchProviderModels("deepseek", "bad-key", fetcher)).rejects.toThrow("API Key 无效");
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("reports an unavailable subscription without leaking the response body", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response("secret subscription details", { status: 402 }));
+
+    await expect(fetchProviderModels("mimo_coding", "tp-key", fetcher))
+      .rejects.toThrow("订阅状态不可用，请检查套餐是否有效");
   });
 });

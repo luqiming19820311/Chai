@@ -1,6 +1,11 @@
 import { useState, useCallback, useEffect } from "react";
 import type { ProviderKey, LLMMultiConfig } from "../../shared/types.ts";
-import { DEFAULT_PROVIDERS, resolveLLMConfig } from "../../shared/types.ts";
+import {
+  DEFAULT_PROVIDERS,
+  PROVIDER_KEYS,
+  PROVIDER_META,
+  resolveLLMConfig,
+} from "../../shared/types.ts";
 import { testLLMConnection } from "../../shared/llm-connection.ts";
 import {
   fetchProviderModels,
@@ -10,21 +15,19 @@ import {
   type ProviderModelCatalog,
 } from "../../shared/provider-models.ts";
 import { GlassCard } from "../components/GlassCard.tsx";
-import { PROVIDER_INFO } from "../constants.ts";
+import { PROVIDER_GROUPS, PROVIDER_INFO } from "../constants.ts";
 import { patchProviderConfig, selectActiveProvider } from "../logic.ts";
 import { AppearanceSettings } from "../components/AppearanceSettings.tsx";
 import type { AppearancePreference } from "../../shared/appearance.ts";
 import type { LLMConfigUpdate } from "../hooks/useConfig.ts";
 
-const PROVIDER_KEYS: ProviderKey[] = ["gemini", "chatgpt", "deepseek", "qwen", "kimi"];
+function createProviderRecord<T>(value: T): Record<ProviderKey, T> {
+  return Object.fromEntries(PROVIDER_KEYS.map(provider => [provider, value])) as Record<ProviderKey, T>;
+}
 
-let cachedModelCatalog: ProviderModelCatalog = {
-  gemini: [...PROVIDER_INFO.gemini.models],
-  chatgpt: [...PROVIDER_INFO.chatgpt.models],
-  deepseek: [...PROVIDER_INFO.deepseek.models],
-  qwen: [...PROVIDER_INFO.qwen.models],
-  kimi: [...PROVIDER_INFO.kimi.models],
-};
+let cachedModelCatalog = Object.fromEntries(
+  PROVIDER_KEYS.map(provider => [provider, [...PROVIDER_INFO[provider].models]]),
+) as ProviderModelCatalog;
 
 interface SettingsProps {
   config: { llm: LLMMultiConfig };
@@ -42,14 +45,14 @@ export function Settings({
   onAppearanceChange,
 }: SettingsProps) {
   const [activeProvider, setActiveProvider] = useState<ProviderKey>("gemini");
-  const [verifyStatus, setVerifyStatus] = useState<Record<ProviderKey, "idle" | "checking" | "ok" | "error">>({
-    gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
-  });
+  const [verifyStatus, setVerifyStatus] = useState<Record<ProviderKey, "idle" | "checking" | "ok" | "error">>(
+    () => createProviderRecord("idle"),
+  );
   const [verifyError, setVerifyError] = useState<string>("");
   const [availableModels, setAvailableModels] = useState<ProviderModelCatalog>(() => cachedModelCatalog);
-  const [modelCatalogStatus, setModelCatalogStatus] = useState<Record<ProviderKey, "idle" | "loading" | "ready">>({
-    gemini: "idle", chatgpt: "idle", deepseek: "idle", qwen: "idle", kimi: "idle",
-  });
+  const [modelCatalogStatus, setModelCatalogStatus] = useState<Record<ProviderKey, "idle" | "loading" | "ready">>(
+    () => createProviderRecord("idle"),
+  );
 
   // Sync activeProvider from config once loaded
   useEffect(() => {
@@ -91,7 +94,9 @@ export function Settings({
     setVerifyError("");
 
     try {
-      const models = await fetchProviderModels(provider, pc.apiKey);
+      const models = PROVIDER_META[provider].modelCatalog === "remote"
+        ? await fetchProviderModels(provider, pc.apiKey)
+        : [...PROVIDER_INFO[provider].models];
       const selectedModel = selectAvailableModel(pc.model, models);
       const providers = {
         ...config.llm.providers,
@@ -144,16 +149,24 @@ export function Settings({
       <div className="settings-section rv">
       <div className="settings-section-title">API Key</div>
       <GlassCard className="settings-card">
-        <div className="settings-provider-row">
-          {PROVIDER_KEYS.map((p) => (
-            <button
-              key={p}
-              className={`settings-provider-btn ${activeProvider === p ? "active" : ""}`}
-              onClick={() => handleProviderSwitch(p)}
-              type="button"
-            >
-              {PROVIDER_INFO[p].label}
-            </button>
+        <div className="settings-provider-list">
+          {PROVIDER_GROUPS.map((group, index) => (
+            <div className="settings-provider-row" data-provider-group={index} key={index}>
+              {group.map((provider) => (
+                <button
+                  key={provider}
+                  className={`settings-provider-btn ${activeProvider === provider ? "active" : ""}`}
+                  data-provider={provider}
+                  onClick={() => handleProviderSwitch(provider)}
+                  type="button"
+                >
+                  <span>{PROVIDER_INFO[provider].label}</span>
+                  {PROVIDER_META[provider].subscription && (
+                    <span className="settings-provider-badge">订阅</span>
+                  )}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
         <div className="settings-row" style={{ borderBottom: "none", paddingTop: 8 }}>
@@ -167,7 +180,7 @@ export function Settings({
               type="password"
               value={currentProviderConfig.apiKey}
               onChange={(e) => handleKeyChange(e.target.value)}
-              placeholder="填入你的 API Key"
+              placeholder={providerInfo.keyPlaceholder}
               style={{ width: 240 }}
             />
             <button
@@ -207,6 +220,11 @@ export function Settings({
               ? `已更新 ${models.length} 个可用文本模型。`
               : providerInfo.hint}
         </div>
+        {providerInfo.subscriptionNotice && (
+          <div className="settings-subscription-notice" role="note">
+            {providerInfo.subscriptionNotice}
+          </div>
+        )}
         </GlassCard>
       </div>
       <AppearanceSettings

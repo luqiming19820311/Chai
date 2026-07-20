@@ -6,6 +6,21 @@ import {
 
 export type WordTooltipMode = "collapsed" | "loading" | "expanded" | "fallback";
 
+export interface WordExplanationSnapshot {
+  word: string;
+  sentence: string;
+  text: string;
+}
+
+export function getVocabExplanationForSave(
+  explanation: WordExplanationSnapshot | undefined,
+  word: string,
+  sentence: string,
+): string | undefined {
+  if (!explanation || explanation.word !== word || explanation.sentence !== sentence) return undefined;
+  return explanation.text.trim() || undefined;
+}
+
 export interface WordTooltipViewModel {
   displayedWord: string;
   phonetic: string;
@@ -84,13 +99,23 @@ function buildExplanation(view: WordTooltipViewModel): string {
   }
 
   if (view.mode === "fallback") {
-    const prefix = view.fallbackReason === "no_api_key"
-      ? "当前未配置 AI，先看离线释义："
-      : "深度讲解暂时加载失败，先看离线释义：";
+    const prefix = failurePrefix(view.fallbackReason);
     return `<div class="enlearn-tooltip-explanation enlearn-tooltip-fallback" aria-live="polite">${escapeHtml(prefix + view.definition)}</div>`;
   }
 
   return `<div class="enlearn-tooltip-explanation" aria-live="polite">${escapeHtml(view.explanation || "")}</div>`;
+}
+
+function failurePrefix(reason?: WordExplanationFailureReason): string {
+  switch (reason) {
+    case "no_api_key": return "当前未配置 AI，先看离线释义：";
+    case "timeout": return "AI 响应超时，先看离线释义：";
+    case "permission_error": return "API Key 或模型权限不可用，先看离线释义：";
+    case "quota_error": return "套餐额度不足或请求过于频繁，先看离线释义：";
+    case "model_error": return "当前模型不可用，先看离线释义：";
+    case "invalid_response": return "AI 返回格式暂时无法识别，先看离线释义：";
+    default: return "深度讲解暂时加载失败，先看离线释义：";
+  }
 }
 
 function escapeHtml(value: string): string {

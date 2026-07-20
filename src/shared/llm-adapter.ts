@@ -129,7 +129,8 @@ export function buildOpenAIRequest(
   maxOutputTokens?: number,
 ): { url: string; body: OpenAIRequestBody; headers: Record<string, string> } {
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
-  const url = `${baseUrl}/v1/chat/completions`;
+  const isGlmEndpoint = /^https:\/\/open\.bigmodel\.cn\/api\/(?:coding\/)?paas\/v4$/i.test(baseUrl);
+  const url = `${baseUrl}${isGlmEndpoint ? "/chat/completions" : "/v1/chat/completions"}`;
 
   const body: OpenAIRequestBody = {
     model: config.model,
@@ -140,7 +141,7 @@ export function buildOpenAIRequest(
     temperature: 0.1,
     response_format: { type: "json_object" },
   };
-  if (/^https:\/\/api\.deepseek\.com\/?$/i.test(config.baseUrl)) {
+  if (/^https:\/\/api\.deepseek\.com\/?$/i.test(config.baseUrl) || isGlmEndpoint) {
     body.thinking = { type: "disabled" };
   }
   if (maxOutputTokens) {

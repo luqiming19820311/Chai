@@ -1,9 +1,11 @@
 import {
   buildWordTooltipMarkup,
   getWordExplanationCacheKey,
+  getVocabExplanationForSave,
   shouldScheduleTooltipHide,
   shouldApplyWordExplanation,
   type WordTooltipMode,
+  type WordExplanationSnapshot,
 } from "./word-tooltip-view.ts";
 import type {
   WordAnalysisResponse,
@@ -32,6 +34,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
   let displayedWord = "";
   let currentLemma = "";
   let currentDefinition = "";
+  let currentExplanation: WordExplanationSnapshot | undefined;
   let currentSentence = "";
   let currentPhonetic = "";
   let currentTarget: HTMLElement | null = null;
@@ -154,6 +157,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
       type: "addToVocab",
       word: currentWord,
       definition: currentDefinition,
+      explanation: getVocabExplanationForSave(currentExplanation, currentWord, currentSentence),
       sentence: currentSentence,
       sourceUrl: window.location.href,
     }).catch(() => {});
@@ -172,11 +176,13 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     }
 
     const requestedWord = currentWord;
+    const requestedSentence = currentSentence;
     const requestedTarget = currentTarget;
     const responseRequestId = ++requestId;
-    const cacheKey = getWordExplanationCacheKey(currentWord, currentSentence);
+    const cacheKey = getWordExplanationCacheKey(requestedWord, requestedSentence);
     const cached = explanationCache.get(cacheKey);
     if (cached) {
+      currentExplanation = { word: requestedWord, sentence: requestedSentence, text: cached };
       render("expanded", cached);
       return;
     }
@@ -207,6 +213,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     if (response.ok && response.explanation.trim()) {
       const explanation = response.explanation.trim();
       explanationCache.set(cacheKey, explanation);
+      currentExplanation = { word: requestedWord, sentence: requestedSentence, text: explanation };
       render("expanded", explanation);
       return;
     }
@@ -255,6 +262,7 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     currentWord = displayedWord.trim().toLowerCase();
     currentLemma = options.lemmas[currentWord] || currentWord;
     currentDefinition = definition;
+    currentExplanation = undefined;
     currentSentence = findContextSentence(wordElement);
     currentPhonetic = options.phonetics[currentWord] || options.phonetics[currentLemma] || "";
     currentTarget = wordElement;

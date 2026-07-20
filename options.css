@@ -361,8 +361,15 @@ body {
   gap: 10px;
 }
 
-.dashboard-vocab-grid .sent-vocab-pill { min-width: 0; }
+.dashboard-vocab-grid .sent-vocab-pill { min-width: 0; flex-wrap: wrap; }
 .dashboard-vocab-grid .sent-vocab-def { overflow-wrap: anywhere; }
+.dashboard-vocab-grid .sent-vocab-context-def {
+  flex-basis: 100%;
+  color: var(--ink-50);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 .dashboard-vocab-selectable { cursor: pointer; transition: border-color 0.2s, background 0.2s; }
 .dashboard-vocab-selectable:hover { border-color: rgba(10,159,82, 0.45); }
 .dashboard-vocab-selectable.selected {
@@ -753,10 +760,17 @@ body {
   padding-right: 32px;
 }
 
-.settings-provider-row {
+.settings-provider-list {
   display: flex;
+  flex-direction: column;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.settings-provider-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .settings-provider-btn {
@@ -770,6 +784,9 @@ body {
   color: var(--ink-30);
   cursor: pointer;
   transition: all 0.3s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .settings-provider-btn.active {
@@ -777,6 +794,23 @@ body {
   border-color: rgba(10,159,82,0.2);
   color: #86d7aa;
   font-weight: 600;
+}
+
+.settings-provider-badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(10,159,82,0.1);
+  color: rgba(134,215,170,0.8);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.settings-subscription-notice {
+  margin-top: 7px;
+  color: var(--ink-20);
+  font-size: 10px;
+  line-height: 1.6;
 }
 
 .settings-key-row {

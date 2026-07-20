@@ -1,5 +1,6 @@
 import type { ProviderKey } from "./types.ts";
 import { PROVIDER_META } from "./types.ts";
+import { providerHttpErrorMessage } from "./provider-errors.ts";
 
 export interface ModelListRequest {
   url: string;
@@ -13,7 +14,7 @@ interface GeminiModel {
   supportedGenerationMethods?: string[];
 }
 
-const SPECIALIZED_MODEL = /(?:embedding|realtime|audio|tts|transcri|whisper|image|imagen|dall-e|sora|veo|lyria|moderation|robotics|computer-use|deep-research|search-preview|codex)/i;
+const SPECIALIZED_MODEL = /(?:embedding|realtime|audio|asr|speech|tts|transcri|whisper|image|imagen|video|dall-e|sora|veo|lyria|moderation|robotics|computer-use|deep-research|search-preview|codex)/i;
 
 export function buildModelListRequest(
   provider: ProviderKey,
@@ -27,7 +28,9 @@ export function buildModelListRequest(
   }
 
   const baseUrl = PROVIDER_META[provider].baseUrl.replace(/\/+$/, "");
-  const suffix = provider === "deepseek" ? "/models" : "/v1/models";
+  const suffix = provider === "deepseek" || provider === "glm" || provider === "glm_coding"
+    ? "/models"
+    : "/v1/models";
   return {
     url: `${baseUrl}${suffix}`,
     headers: { Authorization: `Bearer ${apiKey}` },
@@ -48,6 +51,17 @@ function isProviderTextModel(provider: ProviderKey, id: string): boolean {
       return /^(?:qwen|qwq)/i.test(id);
     case "kimi":
       return /^(?:kimi-|moonshot-)/i.test(id);
+    case "glm":
+    case "glm_coding":
+      return /^glm-/i.test(id) && !/^glm-\d+(?:\.\d+)?v(?:-|$)/i.test(id);
+    case "kimi_coding":
+      return /^(?:k3|kimi-for-coding(?:-highspeed)?)$/i.test(id);
+    case "minimax":
+    case "minimax_coding":
+      return /^MiniMax-M/i.test(id);
+    case "mimo":
+    case "mimo_coding":
+      return /^mimo-/i.test(id);
   }
 }
 
@@ -106,9 +120,7 @@ export async function fetchProviderModels(
   }
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) throw new Error("API Key 无效");
-    if (response.status === 429) throw new Error("请求过于频繁，请稍后重试");
-    throw new Error(`模型列表拉取失败（HTTP ${response.status}）`);
+    throw new Error(providerHttpErrorMessage(response.status, "模型列表拉取失败"));
   }
 
   let data: unknown;

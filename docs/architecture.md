@@ -143,19 +143,23 @@ Chrome 扩展（单包，零后端）
 | 格式 | 覆盖的模型 |
 |------|-----------|
 | Gemini 格式 | Google Gemini 系列 |
-| OpenAI 兼容格式 | OpenAI (GPT)、DeepSeek、Kimi、Claude（通过兼容接口）等 |
+| OpenAI 兼容格式 | OpenAI、DeepSeek、Qwen、Kimi、GLM、MiniMax、MiMo 及对应 Coding / Token Plan 接口 |
 
 ### 用户配置项
 
-- API 格式选择（Gemini / OpenAI 兼容）
+- Provider 选择（12 个独立入口，普通版与订阅版分别保存）
 - API Key（存入 `chrome.storage.local`，不进入浏览器同步）
-- Base URL（OpenAI 兼容格式需要，Gemini 用默认）
-- 模型名称（下拉或手动输入）
+- 模型名称（Kimi for Coding 使用固定官方清单，其余 Provider 可动态刷新）
 
 ### 设计决策
 
 - Prompt 不按模型调，V1 用一套通用 prompt，从旧项目 chunk.ts 提取适配
 - API key 与可同步偏好分开存储；旧版本中位于 `chrome.storage.sync` 的 Key 会在首次读取时迁移到 `chrome.storage.local` 并从同步配置清除
+- Kimi for Coding、GLM for Coding、MiniMax for Coding、MiMo for Coding 使用各自官方订阅 Endpoint；订阅 Key 不与普通按量 Key 混用
+- GLM 普通版使用 `https://open.bigmodel.cn/api/paas/v4`，Coding 版使用 `https://open.bigmodel.cn/api/coding/paas/v4`；两者的模型和生成路径直接追加 `/models`、`/chat/completions`
+- GLM 的正式结构化请求关闭思考模式；拆词使用 1024 tokens、25 秒超时，连接测试同时验证 JSON 输出能力
+- 拆词失败仅向 Content Script 返回安全类别（超时、权限、额度、模型、格式），不传递上游响应正文
+- Coding / Token Plan 在设置页提示官方用途限制；项目不绕过 Provider 的权限、套餐或频率限制
 - MV3 Service Worker 生命周期：活跃的 fetch 请求会阻止 SW 被杀，不在 SW 内存中存临时状态
 
 ## 数据模型（IndexedDB）
