@@ -1,4 +1,4 @@
-# Chai / 拆 V2.0.3 项目上下文
+# Chai / 拆 V2.0.4 项目上下文
 
 > 下一次 Codex 会话的权威恢复入口。用于快速了解当前版本、整体架构、关键决策、已完成工作、重要文件和发布方式。
 >
@@ -10,9 +10,10 @@
 - 本地目录：`/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0`
 - Public 仓库：<https://github.com/luqiming19820311/Chai>
 - 默认分支：`main`
-- 当前开发分支：`codex/tooltip-shortcuts`（未发布）
+- 当前开发分支：`main`（V2.0.4 本地安装包，未发布）
 - V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
-- Manifest 版本：`2.0.3`
+- Manifest 版本：`2.0.4`
+- 本地 Chrome / Edge 安装包：`/Users/luqiming/Downloads/work/codex/baitr/安装文件/chai-V2.0.4.zip`
 - Release Tag：`V2.0.3`
 - Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.3>
 - Chrome / Edge 安装包：`Chai-V2.0.3.zip`
@@ -155,9 +156,9 @@ Options（src/options，React）
 - 版本号必须在 `manifest.json`、Tag、Release 标题、安装包和本文件中一致。
 - 不提交 `.env`、API Key、`node_modules`、`dist`、本地 ZIP 或 `_local`。
 
-## 6. V2.0.3 已完成部分
+## 6. V2.0.4 已完成部分
 
-### 当前开发分支：Tooltip 快捷键设置
+### V2.0.4：Tooltip 快捷键设置
 
 - `src/shared/keyboard-shortcuts.ts`：快捷键类型、校验、展示、匹配、同步存储和实时变更绑定。
 - `src/options/components/KeyboardShortcutSettings.tsx`：两项录制器、失焦保存、取消、清空、冲突和错误反馈。
@@ -247,7 +248,7 @@ npm test
 npm run release
 npm run test:acceptance
 git diff --check
-unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.3.zip
+unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/chai-V2.0.4.zip
 ```
 
 V2.0.3 验证基线：
@@ -257,7 +258,7 @@ V2.0.3 验证基线：
 - Chrome 真实浏览器验收通过，包含 Kimi Coding 拆词、句型分析、生词 AI 解释和全部相邻功能。
 - ZIP 必须通过完整性检查，且解压目录与最终 `dist/` 一致。
 
-当前 `codex/tooltip-shortcuts` 分支验证：
+当前 `main` 的 V2.0.4 验证基线：
 
 - TypeScript 类型检查和构建通过。
 - 38 个测试文件、436 个单元测试通过。

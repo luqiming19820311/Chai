@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "拆 — 英文阅读助手",
   "description": "帮你拆解英文长句结构，标注生词，提升阅读效率",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "permissions": [
     "storage",
     "activeTab"
