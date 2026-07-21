@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { NavBar } from "./components/NavBar.tsx";
 import { WordTooltip } from "./components/WordTooltip.tsx";
-import { Dashboard } from "./tabs/Dashboard.tsx";
+import { Dashboard, type DashboardVocabView } from "./tabs/Dashboard.tsx";
 import { DailyReview } from "./tabs/DailyReview.tsx";
 import { Settings } from "./tabs/Settings.tsx";
 import { useDB } from "./hooks/useDB.ts";
@@ -24,6 +24,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>(getTabFromHash);
   // Increment key on tab change to retrigger stagger animation
   const [tabKey, setTabKey] = useState(0);
+  const [dashboardVocabView, setDashboardVocabView] = useState<DashboardVocabView | null>(null);
 
   // Lifted state: DB and config
   const db = useDB();
@@ -68,6 +69,8 @@ export function App() {
                   isExample={dashboardIsExample}
                   pendingCount={onboarding.pendingCount}
                   hasApi={onboarding.hasApi}
+                  vocabView={dashboardVocabView}
+                  onVocabViewChange={setDashboardVocabView}
                   onGoToReview={() => handleTabChange("review")}
                   onGoToSettings={() => handleTabChange("settings")}
                 />

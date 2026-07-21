@@ -7,16 +7,26 @@ interface DashboardProps {
   isExample: boolean;
   pendingCount: number;
   hasApi: boolean;
+  vocabView: DashboardVocabView | null;
+  onVocabViewChange: (view: DashboardVocabView | null) => void;
   onGoToReview: () => void;
   onGoToSettings: () => void;
 }
 
-type VocabView = "new" | "mastered";
+export type DashboardVocabView = "new" | "mastered";
 type RefreshStatus = "idle" | "refreshing" | "success" | "error";
 
-export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, onGoToSettings }: DashboardProps) {
+export function Dashboard({
+  db,
+  isExample,
+  pendingCount,
+  hasApi,
+  vocabView,
+  onVocabViewChange,
+  onGoToReview,
+  onGoToSettings,
+}: DashboardProps) {
   const { totalWords, masteredWords, vocab, loading, deleteVocab, moveVocab, refresh } = useDashboardData(db, isExample);
-  const [vocabView, setVocabView] = useState<VocabView | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -34,9 +44,9 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
     return () => window.clearTimeout(timer);
   }, [refreshStatus]);
 
-  const openVocabView = (view: VocabView | null) => {
+  const openVocabView = (view: DashboardVocabView | null) => {
     setSelectedIds(new Set());
-    setVocabView(view);
+    onVocabViewChange(view);
   };
 
   const toggleSelected = (id: string) => {

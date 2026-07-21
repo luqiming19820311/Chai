@@ -295,6 +295,7 @@ function useOnboardingState(db: IDBDatabase | null, config: BaitConfig): {
 **`App.tsx`** — 提升状态到顶层
 
 - 将 `useDB()` 和 `useConfig()` 从各 Tab 提升到 App
+- `dashboardVocabView` 由 App 持有，Dashboard 即使因 Tab 切换卸载，当前生词/已掌握展开状态也不会丢失
 - 新增 `useOnboardingState(db, config)`
 - NavBar 和 Tab 内容之间渲染 `<OnboardingBanner>`（设置 Tab 不渲染）
 - 给 Tab 传 `db` 和 `isExample`（`state !== 'has-data'`）
@@ -306,6 +307,7 @@ function useOnboardingState(db: IDBDatabase | null, config: BaitConfig): {
 **`Dashboard.tsx` / `DailyReview.tsx` / `Sentences.tsx`** — 接收新 props
 
 - 接收 `db` 和 `isExample` props（不再自己调 `useDB()`）
+- Dashboard 通过 `vocabView` / `onVocabViewChange` 受控地读写词表展开状态；选择项等临时操作状态仍由组件内部管理
 - 传 `isExample` 给数据 hook
 - DailyReview：示例模式下 `handleToggleMastered` 变 no-op
 - 删除原有 EmptyState 分支（示例模式下不会有空状态）

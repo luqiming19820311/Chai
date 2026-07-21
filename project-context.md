@@ -195,6 +195,7 @@ Options（src/options，React）
 
 - 保留 Tooltip 发音、句型分析、掌握、生词、缓存和点击防串词行为。
 - 总览刷新保留主动生词筛选，新增“刷新中… / 已刷新 / 刷新失败”反馈，数据未变化时也能确认操作已完成。
+- 总览当前展开的生词/已掌握词表由 App 持有，跨 Tab 切换仍保留；只有点击“收起”才关闭。
 - 保留总览批量掌握、移回生词、删除和已掌握同步逻辑。
 - 保留每日回味原有双栏和简短词典释义布局。
 - 浏览器验收使用本地模拟模型验证“拆词 → 缓存 → + 生词 → IndexedDB → 总览展示”完整链路。
@@ -235,7 +236,7 @@ Options（src/options，React）
 - `src/__tests__/db.test.ts`：词典/AI 分层、回退和重复遇词回归。
 - `src/__tests__/dashboard-vocab.test.ts`：总览语境合并和词典回退去重。
 - `src/__tests__/config-storage.test.ts`、`provider-models.test.ts`、`llm-connection.test.ts` 等：新增 Provider 配置与模型回归。
-- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收。
+- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收，并覆盖总览词表跨 Tab 展开/收起状态。
 - `docs/architecture.md`、`docs/design.md`、`docs/testing.md`：同步架构、设计和测试约定。
 - `manifest.json`：当前本地安装包版本为 `2.0.4`。
 

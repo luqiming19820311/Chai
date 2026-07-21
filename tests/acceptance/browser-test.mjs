@@ -1162,6 +1162,38 @@ try {
   assert(dashboardSummary.numberFont.includes("Microsoft YaHei"), "总览统计数字使用微软雅黑字体栈");
   await optionsPage.screenshot({ path: "/tmp/bai-it-dashboard-clean.png", fullPage: true });
 
+  const clickOptionsNav = async label => {
+    const clicked = await optionsPage.evaluate(targetLabel => {
+      const item = Array.from(document.querySelectorAll(".nav-item"))
+        .find(candidate => candidate.textContent?.trim() === targetLabel);
+      if (!(item instanceof HTMLElement)) return false;
+      item.click();
+      return true;
+    }, label);
+    assert(clicked, `可切换到${label}页面`);
+  };
+
+  await optionsPage.click('.stat-card-action[data-vocab-status="new"]');
+  await optionsPage.waitForFunction(() =>
+    document.querySelector("#dashboard-vocab-list .section-head")?.textContent === "生词");
+  await clickOptionsNav("每日回味");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector(".section-head")?.textContent === "每日回味");
+  await clickOptionsNav("总览");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector("#dashboard-vocab-list .section-head")?.textContent === "生词",
+    { timeout: 3_000 });
+  assert(true, "总览词表展开后切换页面仍保持展开状态");
+
+  await optionsPage.click("#dashboard-vocab-list .dashboard-vocab-close");
+  await optionsPage.waitForFunction(() => !document.querySelector("#dashboard-vocab-list"));
+  await clickOptionsNav("每日回味");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector(".section-head")?.textContent === "每日回味");
+  await clickOptionsNav("总览");
+  await optionsPage.waitForFunction(() => !document.querySelector("#dashboard-vocab-list"));
+  assert(true, "手动收起总览词表后切换页面仍保持收起状态");
+
   const selectDashboardWord = async word => {
     const selected = await optionsPage.evaluate(targetWord => {
       const pills = Array.from(document.querySelectorAll("#dashboard-vocab-list .dashboard-vocab-selectable"));
