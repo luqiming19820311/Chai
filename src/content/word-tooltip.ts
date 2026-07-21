@@ -14,11 +14,13 @@ import type {
 import { createSentenceStructureAction } from "./sentence-structure-action.ts";
 import type { SentenceStructurePanelView } from "./sentence-structure-view.ts";
 import { bindWordTooltipActions } from "./word-tooltip-actions.ts";
+import { bindTooltipShortcuts } from "./tooltip-shortcuts.ts";
 
 interface WordTooltipOptions {
   knownWords: Set<string>;
   phonetics: Record<string, string>;
   lemmas: Record<string, string>;
+  canUseShortcuts: () => boolean;
 }
 
 export function setupWordTooltip(options: WordTooltipOptions): void {
@@ -222,16 +224,24 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
 
   tooltip.addEventListener("mouseenter", cancelHide);
   tooltip.addEventListener("mouseleave", scheduleHide);
+  const toggleSentenceAnalysis = (): void => {
+    requestId += 1;
+    void sentenceAction.toggle();
+  };
   const actionBinding = bindWordTooltipActions(tooltip, {
     onInteract: cancelHide,
     onAnalyze: () => { void toggleExplanation(); },
-    onSentenceAnalyze: () => {
-      requestId += 1;
-      void sentenceAction.toggle();
-    },
+    onSentenceAnalyze: toggleSentenceAnalysis,
     onAudio: playPronunciation,
     onAdd: addToVocabulary,
     onKnow: () => { void markMastered(); },
+  });
+  void bindTooltipShortcuts({
+    canUse: options.canUseShortcuts,
+    isTooltipVisible: () => tooltip.style.display !== "none",
+    hasCurrentTarget: () => currentTarget !== null,
+    onAnalyzeWord: () => { void toggleExplanation(); },
+    onAnalyzeSentence: toggleSentenceAnalysis,
   });
 
   document.addEventListener("selectionchange", () => {

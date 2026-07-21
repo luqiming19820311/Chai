@@ -10,6 +10,7 @@
 - 本地目录：`/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0`
 - Public 仓库：<https://github.com/luqiming19820311/Chai>
 - 默认分支：`main`
+- 当前开发分支：`codex/tooltip-shortcuts`（未发布）
 - V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
 - Manifest 版本：`2.0.3`
 - Release Tag：`V2.0.3`
@@ -34,6 +35,14 @@ npm run test:acceptance
 ```
 
 ## 2. V2.0.3 发布备注
+
+### V2.0.3 之后的未发布功能
+
+- 设置页“外观”下新增“快捷键设置”，可分别录制“拆词”和“句型分析”组合键。
+- 组合键按下后先显示草稿，点击录制框外部才写入 `chrome.storage.sync`；Esc 取消，Backspace/Delete 清空，重复组合拒绝。
+- 快捷键只在当前生词 Tooltip 可见且扩展可用时生效，直接复用现有拆词和句型分析动作。
+- 网页输入框、可编辑区域、输入法组合、重复按键、Tooltip 隐藏以及标签页暂停/扩展停用时不会误触。
+- Manifest 仍为 `2.0.3`，尚未打包、发布或推送该功能。
 
 ### 修复
 
@@ -66,6 +75,7 @@ Content Script（src/content）
   ├─ DOM 扫描与 MutationObserver 增量处理
   ├─ 本地长句识别、拆分、词形还原和离线释义
   ├─ Tooltip、发音、拆词、句型分析、生词与掌握操作
+  ├─ Tooltip 快捷键监听、实时配置同步和输入区避让
   ├─ 页面级拆词缓存和过期响应保护
   └─ chrome.runtime.sendMessage
           │
@@ -83,7 +93,7 @@ Popup（src/popup）
 Options（src/options，React）
   ├─ 总览：生词/已掌握统计、AI 解释、迁移、删除、刷新
   ├─ 每日回味：今日加入与今日掌握
-  └─ 设置：Provider、模型、连接测试、主题
+  └─ 设置：Provider、模型、连接测试、主题、Tooltip 快捷键
 ```
 
 ### 4.1 构建边界
@@ -97,7 +107,7 @@ Options（src/options，React）
 
 - IndexedDB `openen-data`：`vocab`、`vocab_contexts`、`patterns`、`pattern_examples`、`learning_records`、`settings`、`weekly_reports`、`review_items`、`wallpaper_records`、`pending_sentences`。
 - `chrome.storage.local`：API Key、已掌握词快照和本地状态。
-- `chrome.storage.sync`：主题、显示方式、词汇档位、Provider 和模型等非敏感偏好。
+- `chrome.storage.sync`：主题、显示方式、词汇档位、Provider、模型和 `tooltipShortcuts` 等非敏感偏好。
 - `chrome.storage.session`：标签页暂停状态。
 
 ## 5. 关键决策
@@ -125,6 +135,9 @@ Options（src/options，React）
 - 拆词和句型分析默认限制输出并设置超时；GLM 使用非思考模式及独立预算，Kimi Coding 保持思考模式且不显式传入 `temperature`。
 - Kimi Coding 的 `reasoning_content` 与最终内容共享输出预算，因此拆词和句型分析使用 16,000 tokens / 60 秒；其他 Provider 继续使用原参数。
 - Provider 实际响应速度仍不可由客户端完全控制，速度问题应同时检查模型思考、重复请求、超时和网络。
+- Tooltip 快捷键按 `KeyboardEvent.code` 匹配，至少包含 Meta、Ctrl 或 Alt，并通过独立 `tooltipShortcuts` 同步设置实时更新。
+- 快捷键直接调用现有 handler，必须继续保留拆词/句型分析互斥、选区优先、缓存和过期响应保护；不得退回模拟 DOM 点击。
+- 仅在扩展启用、标签页未暂停、Tooltip 可见且存在当前单词时消费匹配事件；输入区和可编辑区域始终避让。
 
 ### 5.4 生词与 AI 解释分层保存
 
@@ -143,6 +156,14 @@ Options（src/options，React）
 - 不提交 `.env`、API Key、`node_modules`、`dist`、本地 ZIP 或 `_local`。
 
 ## 6. V2.0.3 已完成部分
+
+### 当前开发分支：Tooltip 快捷键设置
+
+- `src/shared/keyboard-shortcuts.ts`：快捷键类型、校验、展示、匹配、同步存储和实时变更绑定。
+- `src/options/components/KeyboardShortcutSettings.tsx`：两项录制器、失焦保存、取消、清空、冲突和错误反馈。
+- `src/content/tooltip-shortcuts.ts`：捕获阶段监听、运行状态守卫、输入区避让和直接动作分发。
+- 设置布局宽屏双列、窄屏单列，并复用现有主题变量。
+- 新增 22 项单元测试；当前共 38 个测试文件、436 项测试通过，完整 Chrome 验收通过。
 
 ### Kimi for Coding 兼容性修复
 
@@ -204,6 +225,7 @@ Options（src/options，React）
 
 ### 测试与文档
 
+- `src/__tests__/keyboard-shortcuts.test.ts`、`shortcut-recorder.test.ts`、`keyboard-shortcut-settings.test.ts`、`tooltip-shortcuts.test.ts`：快捷键核心、录制器、设置 UI 和网页守卫。
 - `src/__tests__/word-tooltip-view.test.ts`：成功、缓存、空白、失败、切词和过期解释回归。
 - `src/__tests__/llm-adapter.test.ts`：验证 Kimi Coding 不发送冲突的固定 `temperature`。
 - `src/__tests__/word-analysis.test.ts`：验证 Kimi Coding 拆词预算、超时和响应解析。
@@ -234,6 +256,12 @@ V2.0.3 验证基线：
 - 34 个测试文件、414 个单元测试通过。
 - Chrome 真实浏览器验收通过，包含 Kimi Coding 拆词、句型分析、生词 AI 解释和全部相邻功能。
 - ZIP 必须通过完整性检查，且解压目录与最终 `dist/` 一致。
+
+当前 `codex/tooltip-shortcuts` 分支验证：
+
+- TypeScript 类型检查和构建通过。
+- 38 个测试文件、436 个单元测试通过。
+- Chrome 真实浏览器验收通过，覆盖录制、失焦保存、冲突、持久化、实时同步、两个动作触发和输入/暂停避让，并完成全部原有回归。
 
 ## 9. Git 与发布策略
 

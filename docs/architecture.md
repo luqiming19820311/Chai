@@ -32,6 +32,7 @@ Chrome 扩展（单包，零后端）
 │   │   ├── renderer.ts       # 分块结果渲染（复用旧项目）
 │   │   ├── styles.ts         # CSS（复用旧项目）
 │   │   ├── word-tooltip.ts   # 生词、拆词和句型分析浮层
+│   │   ├── tooltip-shortcuts.ts # Tooltip 快捷键守卫与动作分发
 │   │   └── sentence-structure-action.ts # 句型分析交互与页面缓存
 │   ├── background/           # Service Worker
 │   │   └── index.ts          # LLM 调用、批量处理、缓存
@@ -150,6 +151,7 @@ Chrome 扩展（单包，零后端）
 - Provider 选择（12 个独立入口，普通版与订阅版分别保存）
 - API Key（存入 `chrome.storage.local`，不进入浏览器同步）
 - 模型名称（Kimi for Coding 使用固定官方清单，其余 Provider 可动态刷新）
+- Tooltip 快捷键（独立存入 `chrome.storage.sync` 的 `tooltipShortcuts`，默认不设置）
 
 ### 设计决策
 
@@ -161,6 +163,8 @@ Chrome 扩展（单包，零后端）
 - 拆词失败仅向 Content Script 返回安全类别（超时、权限、额度、模型、格式），不传递上游响应正文
 - Coding / Token Plan 在设置页提示官方用途限制；项目不绕过 Provider 的权限、套餐或频率限制
 - MV3 Service Worker 生命周期：活跃的 fetch 请求会阻止 SW 被杀，不在 SW 内存中存临时状态
+- 快捷键由 Content Script 在捕获阶段监听，只有扩展可用、Tooltip 可见且存在当前单词时才调用现有拆词或句型分析 handler；不模拟按钮点击、不新增 manifest `commands`
+- 快捷键按 `KeyboardEvent.code` 匹配，至少需要 Meta、Ctrl 或 Alt；输入框、可编辑区域、自动重复、输入法组合和已取消事件一律忽略
 
 ## 数据模型（IndexedDB）
 

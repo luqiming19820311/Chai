@@ -31,6 +31,7 @@ const server = createServer((_request, response) => {
         <p id="sentence-selection-regression">A carefully selected English sentence proves that selection takes priority over nearby context.</p>
         <p id="social-selection-regression">Eren Chen @ErenChenAI · 17h My favorite moment from the entire URKL Robot Fight! One brutal kick sent the robot's head hanging loose. and it somehow kept fighting like nothing happened</p>
         <p id="assist-regression">Now that we merged ChatGPT and Codex, what should we merge next? What's the double or nothing move.</p>
+        <input id="shortcut-input" aria-label="Shortcut guard input">
       </main></body>
     </html>`);
 });
@@ -817,6 +818,200 @@ try {
   assert(await optionsPage.$eval('.appearance-option[data-appearance="system"]', button =>
     button.getAttribute("aria-checked") === "true"), "新安装默认跟随系统外观");
 
+  const recordShortcut = async (action, init) => {
+    const selector = `.shortcut-recorder[data-shortcut-action="${action}"]`;
+    await optionsPage.click(selector);
+    await optionsPage.$eval(selector, (button, keyboardInit) => {
+      button.dispatchEvent(new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ...keyboardInit,
+      }));
+    }, init);
+  };
+
+  assert(await optionsPage.$$eval(".shortcut-recorder", buttons => buttons.length) === 2, "设置页显示拆词和句型分析两个快捷键录制框");
+  assert(await optionsPage.$$eval(".shortcut-recorder", buttons =>
+    buttons.map(button => button.textContent?.trim()).join(",")) === "点击设置,点击设置", "快捷键默认不预设");
+
+  await recordShortcut("analyzeWord", {
+    key: "D",
+    code: "KeyD",
+    metaKey: true,
+    shiftKey: true,
+  });
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('[data-shortcut-action="analyzeWord"]')?.textContent?.trim() === "⌘⇧D");
+  const shortcutsBeforeBlur = await controlPage.evaluate(async () =>
+    (await chrome.storage.sync.get("tooltipShortcuts")).tooltipShortcuts);
+  assert(shortcutsBeforeBlur === undefined, "录制组合后、点击外部前不会提前保存");
+  await optionsPage.click("#shortcut-settings-title");
+  await controlPage.waitForFunction(async () => {
+    const value = (await chrome.storage.sync.get("tooltipShortcuts")).tooltipShortcuts;
+    return value?.analyzeWord?.code === "KeyD" && value.analyzeWord.meta && value.analyzeWord.shift;
+  });
+  assert(true, "点击录制框外部后保存拆词快捷键到 sync storage");
+
+  await recordShortcut("analyzeSentence", {
+    key: "D",
+    code: "KeyD",
+    metaKey: true,
+    shiftKey: true,
+  });
+  await optionsPage.click("#shortcut-settings-title");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector(".shortcut-feedback")?.textContent?.includes("快捷键冲突"));
+  const shortcutsAfterConflict = await controlPage.evaluate(async () =>
+    (await chrome.storage.sync.get("tooltipShortcuts")).tooltipShortcuts);
+  assert(shortcutsAfterConflict.analyzeSentence === null, "重复组合被拒绝且不会覆盖另一快捷键");
+
+  await recordShortcut("analyzeSentence", {
+    key: "S",
+    code: "KeyS",
+    altKey: true,
+    shiftKey: true,
+  });
+  await optionsPage.click("#shortcut-settings-title");
+  await controlPage.waitForFunction(async () => {
+    const value = (await chrome.storage.sync.get("tooltipShortcuts")).tooltipShortcuts;
+    return value?.analyzeSentence?.code === "KeyS" && value.analyzeSentence.alt && value.analyzeSentence.shift;
+  });
+  assert(true, "句型分析快捷键可独立保存");
+
+  const wideShortcutColumns = await optionsPage.$eval(".shortcut-options", element =>
+    getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  assert(wideShortcutColumns === 2, "快捷键设置在宽屏横向排列");
+  await optionsPage.setViewport({ width: 640, height: 736, deviceScaleFactor: 2 });
+  const narrowShortcutColumns = await optionsPage.$eval(".shortcut-options", element =>
+    getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  assert(narrowShortcutColumns === 1, "快捷键设置在窄屏纵向排列");
+  await optionsPage.setViewport({ width: 832, height: 736, deviceScaleFactor: 2 });
+
+  await optionsPage.reload({ waitUntil: "domcontentloaded" });
+  await optionsPage.waitForFunction(() =>
+    document.querySelector('[data-shortcut-action="analyzeWord"]')?.textContent?.trim() === "⌘⇧D" &&
+    document.querySelector('[data-shortcut-action="analyzeSentence"]')?.textContent?.trim() === "⌥⇧S");
+  assert(true, "刷新设置页后仍显示已保存的两组快捷键");
+
+  await contentPage.bringToFront();
+  const hiddenShortcutIgnored = await contentPage.evaluate(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    if (tooltip instanceof HTMLElement) tooltip.style.display = "none";
+    const event = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "D",
+      code: "KeyD",
+      metaKey: true,
+      shiftKey: true,
+    });
+    return document.dispatchEvent(event);
+  });
+  assert(hiddenShortcutIgnored, "Tooltip 隐藏时不接管网页快捷键");
+
+  await contentPage.$eval('.enlearn-word[data-word="guest"]', word => {
+    word.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed" &&
+    document.querySelector(".enlearn-tooltip-name")?.textContent === "guest");
+  const wordShortcutConsumed = await contentPage.evaluate(() => !document.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "D",
+      code: "KeyD",
+      metaKey: true,
+      shiftKey: true,
+    }),
+  ));
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "fallback" &&
+    Boolean(document.querySelector(".enlearn-tooltip-explanation")));
+  assert(wordShortcutConsumed, "拆词快捷键实时同步到已打开网页并直接触发现有动作");
+  await contentPage.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "D",
+      code: "KeyD",
+      metaKey: true,
+      shiftKey: true,
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed");
+  assert(true, "再次按拆词快捷键按现有逻辑收起");
+
+  const inputShortcutIgnored = await contentPage.$eval("#shortcut-input", input => {
+    input.focus();
+    return input.dispatchEvent(new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "D",
+      code: "KeyD",
+      metaKey: true,
+      shiftKey: true,
+    }));
+  });
+  assert(inputShortcutIgnored && await contentPage.$eval(".enlearn-tooltip", tooltip =>
+    tooltip.dataset.state === "collapsed"), "网页输入框聚焦时不接管快捷键");
+
+  await contentPage.evaluate(expected => {
+    const input = document.querySelector("#shortcut-input");
+    if (input instanceof HTMLElement) input.blur();
+    const rendered = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    if (!rendered) throw new Error("Shortcut sentence fixture was not rendered");
+    const range = document.createRange();
+    range.selectNodeContents(rendered);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+    document.dispatchEvent(new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "S",
+      code: "KeyS",
+      altKey: true,
+      shiftKey: true,
+    }));
+  }, "A carefully selected English sentence proves that selection takes priority over nearby context.");
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-sentence-original")?.textContent ===
+      "A carefully selected English sentence proves that selection takes priority over nearby context.");
+  assert(true, "句型分析快捷键复用选区优先逻辑");
+  await contentPage.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "S",
+      code: "KeyS",
+      altKey: true,
+      shiftKey: true,
+    }));
+  });
+  await contentPage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "collapsed");
+
+  await runtimeMessage({ type: "pauseTab", tabId: contentTabId });
+  await wait(100);
+  const pausedShortcutIgnored = await contentPage.evaluate(() => document.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "D",
+      code: "KeyD",
+      metaKey: true,
+      shiftKey: true,
+    }),
+  ));
+  assert(pausedShortcutIgnored, "标签页暂停时不接管快捷键");
+  await runtimeMessage({ type: "resumeTab", tabId: contentTabId });
+  await wait(100);
+  await optionsPage.bringToFront();
+
   const verifyAppearance = async (preference, theme, colors) => {
     await optionsPage.bringToFront();
     await optionsPage.click(`.appearance-option[data-appearance="${preference}"]`);
@@ -1278,6 +1473,7 @@ try {
 
   await controlPage.evaluate(async () => {
     await chrome.storage.sync.set({ appearance: "system" });
+    await chrome.storage.sync.remove("tooltipShortcuts");
     await chrome.storage.local.remove("llmApiKeys");
     const data = await chrome.storage.sync.get("llm");
     if (data.llm?.providers) {

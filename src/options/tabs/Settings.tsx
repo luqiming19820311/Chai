@@ -20,6 +20,8 @@ import { patchProviderConfig, selectActiveProvider } from "../logic.ts";
 import { AppearanceSettings } from "../components/AppearanceSettings.tsx";
 import type { AppearancePreference } from "../../shared/appearance.ts";
 import type { LLMConfigUpdate } from "../hooks/useConfig.ts";
+import { useShortcutSettings } from "../hooks/useShortcutSettings.ts";
+import { KeyboardShortcutSettings } from "../components/KeyboardShortcutSettings.tsx";
 
 function createProviderRecord<T>(value: T): Record<ProviderKey, T> {
   return Object.fromEntries(PROVIDER_KEYS.map(provider => [provider, value])) as Record<ProviderKey, T>;
@@ -44,6 +46,7 @@ export function Settings({
   appearance,
   onAppearanceChange,
 }: SettingsProps) {
+  const shortcutSettings = useShortcutSettings();
   const [activeProvider, setActiveProvider] = useState<ProviderKey>("gemini");
   const [verifyStatus, setVerifyStatus] = useState<Record<ProviderKey, "idle" | "checking" | "ok" | "error">>(
     () => createProviderRecord("idle"),
@@ -230,6 +233,11 @@ export function Settings({
       <AppearanceSettings
         appearance={appearance}
         onAppearanceChange={onAppearanceChange}
+      />
+      <KeyboardShortcutSettings
+        settings={shortcutSettings.settings}
+        loading={shortcutSettings.loading}
+        onSave={shortcutSettings.saveShortcut}
       />
     </>
   );

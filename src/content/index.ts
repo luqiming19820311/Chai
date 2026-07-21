@@ -73,7 +73,12 @@ async function init(): Promise<void> {
   loadDictionary(dictEntries);
   loadLemmaMap(lemmaEntries);
   loadVocabularyLevels(vocabularyLevels);
-  setupWordTooltip({ knownWords, phonetics: phoneticEntries, lemmas: lemmaEntries });
+  setupWordTooltip({
+    knownWords,
+    phonetics: phoneticEntries,
+    lemmas: lemmaEntries,
+    canUseShortcuts: () => isActive && !isPaused,
+  });
   document.addEventListener("mouseover", onTriggerParentHover);
   document.addEventListener("mouseout", onTriggerParentLeave);
 
