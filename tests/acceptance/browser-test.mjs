@@ -592,6 +592,7 @@ try {
     type: "addToVocab",
     word: "method",
     definition: "方法",
+    explanation: "在这句话中，method 表示解决问题所采用的方法。",
     sentence: "Because the method worked, the result changed.",
     sourceUrl: "https://example.com/manual-save",
   });
@@ -1092,6 +1093,15 @@ try {
     "已掌握栏只显示今天标记掌握的词",
   );
   assert(reviewSummary.hasDetails, "每日回味词卡显示音标和释义");
+  const methodReviewExplanation = await optionsPage.evaluate(() => {
+    const card = Array.from(document.querySelectorAll(".daily-review-word-card"))
+      .find(item => item.querySelector(".review-vocab-word")?.textContent?.trim() === "method");
+    return card?.querySelector(".review-vocab-context-def")?.textContent?.trim();
+  });
+  assert(
+    methodReviewExplanation?.includes("解决问题所采用的方法"),
+    "每日回味词卡显示已保存的 AI 解释",
+  );
   assert(!reviewSummary.hasBanner && !reviewSummary.hasWeeklyStat && !reviewSummary.hasBreakExercise, "每日回味移除示例提示、周统计和断句练习");
 
   const selectReviewWord = async word => {

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import type { VocabRecord } from "../../shared/types.ts";
-import { deleteVocabRecords, vocabDAO } from "../../shared/db.ts";
+import { deleteVocabRecords, vocabContextDAO, vocabDAO } from "../../shared/db.ts";
 import { groupDailyReviewVocab } from "../daily-review-vocab.ts";
+import {
+  attachDashboardContextDefinitions,
+  type DashboardVocabRecord,
+} from "../dashboard-vocab.ts";
 import { fillMissingWordDetails, initializeWordDetails } from "../word-details.ts";
 import { syncKnownWordsStorage } from "../../shared/mastered-words.ts";
 
 export interface ReviewSnapshot {
-  newWords: VocabRecord[];
-  masteredWords: VocabRecord[];
+  newWords: DashboardVocabRecord[];
+  masteredWords: DashboardVocabRecord[];
   loading: boolean;
 }
 
@@ -27,7 +30,14 @@ export function useReviewData(db: IDBDatabase | null): ReviewData {
 
     try {
       await initializeWordDetails();
-      const records = (await vocabDAO.getAll(db)).map(fillMissingWordDetails);
+      const [storedRecords, contexts] = await Promise.all([
+        vocabDAO.getAll(db),
+        vocabContextDAO.getAll(db),
+      ]);
+      const records = attachDashboardContextDefinitions(
+        storedRecords.map(fillMissingWordDetails),
+        contexts,
+      );
       setData({ ...groupDailyReviewVocab(records), loading: false });
       return true;
     } catch (error) {

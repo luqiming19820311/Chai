@@ -147,8 +147,8 @@ Options（src/options，React）
 - `vocab_contexts.context_definition` 优先保存当前成功的拆词 AI 解释；没有 AI 解释时回退为词典释义。
 - 收藏动作不额外请求或等待 AI；缓存命中的成功解释也可以收藏。
 - 不修改 IndexedDB 版本或表结构，不迁移历史数据。
-- 总览从 `vocab_contexts` 读取最近一次有效、且不同于词典回退值的语境解释，并以“AI 解释”展示。
-- 每日回味仍只显示简短词典释义，避免改变既有复习布局。
+- 总览与每日回味都从 `vocab_contexts` 读取最近一次有效、且不同于词典回退值的语境解释，并以“AI 解释”展示。
+- 每日回味只复用已保存解释，不发起新的模型请求；没有有效解释时维持原词卡布局。
 
 ### 5.5 发布与交接
 
@@ -189,7 +189,7 @@ Options（src/options，React）
 - 切词、失败和过期响应会清空解释快照，避免把上一词解释写到下一词。
 - `addToVocab` 内部消息增加可选 `explanation`，后台映射为 `contextDefinition`。
 - 数据库事务分别保存词典释义和 AI 语境解释；无 AI 时安全回退。
-- 总览生词卡保留词典释义，并新增长文本可换行的 AI 解释区域。
+- 总览与每日回味词卡保留词典释义，并追加可换行的 AI 解释区域。
 
 ### 回归与稳定性
 
@@ -197,7 +197,7 @@ Options（src/options，React）
 - 总览刷新保留主动生词筛选，新增“刷新中… / 已刷新 / 刷新失败”反馈，数据未变化时也能确认操作已完成。
 - 总览当前展开的生词/已掌握词表由 App 持有，跨 Tab 切换仍保留；只有点击“收起”才关闭。
 - 保留总览批量掌握、移回生词、删除和已掌握同步逻辑。
-- 保留每日回味原有双栏和简短词典释义布局。
+- 保留每日回味原有双栏、筛选、选择和删除逻辑，只为存在解释的词卡追加 AI 解释文字。
 - 浏览器验收使用本地模拟模型验证“拆词 → 缓存 → + 生词 → IndexedDB → 总览展示”完整链路。
 
 ## 7. 重要文件修改记录
@@ -225,6 +225,7 @@ Options（src/options，React）
 - `src/options/dashboard-vocab.ts`：选择最近一次有效语境解释并保持词典释义不变。
 - `src/options/hooks/useDashboardData.ts`：同时读取 `vocab` 与 `vocab_contexts`。
 - `src/options/components/VocabPill.tsx`、`src/options/tabs/Dashboard.tsx`、`options.css`：总览显示可换行 AI 解释。
+- `src/options/hooks/useReviewData.ts`、`src/options/tabs/DailyReview.tsx`：每日回味复用已保存 AI 解释并保持原交互。
 
 ### 测试与文档
 
@@ -236,7 +237,7 @@ Options（src/options，React）
 - `src/__tests__/db.test.ts`：词典/AI 分层、回退和重复遇词回归。
 - `src/__tests__/dashboard-vocab.test.ts`：总览语境合并和词典回退去重。
 - `src/__tests__/config-storage.test.ts`、`provider-models.test.ts`、`llm-connection.test.ts` 等：新增 Provider 配置与模型回归。
-- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收，并覆盖总览词表跨 Tab 展开/收起状态。
+- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收，并覆盖总览词表跨 Tab 状态及每日回味 AI 解释。
 - `docs/architecture.md`、`docs/design.md`、`docs/testing.md`：同步架构、设计和测试约定。
 - `manifest.json`：当前本地安装包版本为 `2.0.4`。
 
@@ -284,6 +285,6 @@ V2.0.3 验证基线：
 - 新 Provider 必须继续从共享 registry 派生，不能在设置页重复硬编码。
 - 普通版与 Coding 订阅版的 Key、模型、Endpoint 和用途提示必须保持隔离。
 - Tooltip 拆词与句型分析必须互斥；选区优先、整句兜底和过期响应保护不能移除。
-- 收藏时词典释义与 AI 解释必须分别存储；总览同时显示，每日回味不扩展长解释。
+- 收藏时词典释义与 AI 解释必须分别存储；总览与每日回味都显示已有解释，但不得因此重新请求模型。
 - 不修改 IndexedDB schema；如确需修改公共数据结构或 schema，先征得用户确认。
 - 修改后至少运行类型检查、单元测试、构建和完整 Chrome 验收。

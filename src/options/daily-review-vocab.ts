@@ -1,8 +1,8 @@
 import type { VocabRecord } from "../shared/types.ts";
 
-export interface DailyReviewVocabGroups {
-  newWords: VocabRecord[];
-  masteredWords: VocabRecord[];
+export interface DailyReviewVocabGroups<T extends VocabRecord = VocabRecord> {
+  newWords: T[];
+  masteredWords: T[];
 }
 
 function localDayRange(now: number): [number, number] {
@@ -17,10 +17,10 @@ function isInRange(value: number | undefined, start: number, end: number): value
   return value !== undefined && value >= start && value < end;
 }
 
-export function groupDailyReviewVocab(
-  records: VocabRecord[],
+export function groupDailyReviewVocab<T extends VocabRecord>(
+  records: T[],
   now = Date.now(),
-): DailyReviewVocabGroups {
+): DailyReviewVocabGroups<T> {
   const [start, end] = localDayRange(now);
   const newWords = records
     .filter((record) => record.status !== "mastered" && isInRange(record.saved_at, start, end))

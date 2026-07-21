@@ -189,6 +189,8 @@ Chrome 扩展（单包，零后端）
 | `review_items` | 间隔重复队列（SM-2 算法） |
 | `wallpaper_records` | 壁纸生成记录 |
 
+Options 的总览和每日回味均从 `vocab_contexts` 读取最近一次有效、且不同于词典释义的 `context_definition`；读取只复用已保存内容，不触发新的模型请求。
+
 #### pending_sentences 表结构
 
 | 字段 | 类型 | 说明 |

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { VocabRecord } from "../../shared/types.ts";
+import type { DashboardVocabRecord } from "../dashboard-vocab.ts";
 import { useReviewData } from "../hooks/useReviewData.ts";
 
 interface DailyReviewProps {
@@ -9,7 +9,7 @@ interface DailyReviewProps {
 interface ReviewColumnProps {
   status: "new" | "mastered";
   title: string;
-  records: VocabRecord[];
+  records: DashboardVocabRecord[];
   selectedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }
@@ -36,6 +36,11 @@ function ReviewColumn({ status, title, records, selectedIds, onToggle }: ReviewC
                 {record.phonetic ? `/${record.phonetic}/` : "暂无音标"}
               </span>
               <span className="review-vocab-def">{record.definition || "暂无释义"}</span>
+              {record.contextDefinition && (
+                <span className="review-vocab-context-def">
+                  AI 解释：{record.contextDefinition}
+                </span>
+              )}
             </button>
           ))}
         </div>
