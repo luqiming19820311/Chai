@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { VocabPill } from "../components/VocabPill.tsx";
 import { useDashboardData } from "../hooks/useDashboardData.ts";
 
@@ -12,6 +12,7 @@ interface DashboardProps {
 }
 
 type VocabView = "new" | "mastered";
+type RefreshStatus = "idle" | "refreshing" | "success" | "error";
 
 export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, onGoToSettings }: DashboardProps) {
   const { totalWords, masteredWords, vocab, loading, deleteVocab, moveVocab, refresh } = useDashboardData(db, isExample);
@@ -19,13 +20,19 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshStatus, setRefreshStatus] = useState<RefreshStatus>("idle");
   const visibleVocab = useMemo(() => {
     if (!vocabView) return [];
     return vocab.filter((record) =>
       vocabView === "mastered" ? record.status === "mastered" : record.status !== "mastered",
     );
   }, [vocab, vocabView]);
+
+  useEffect(() => {
+    if (refreshStatus === "idle" || refreshStatus === "refreshing") return;
+    const timer = window.setTimeout(() => setRefreshStatus("idle"), 1_500);
+    return () => window.clearTimeout(timer);
+  }, [refreshStatus]);
 
   const openVocabView = (view: VocabView | null) => {
     setSelectedIds(new Set());
@@ -58,12 +65,27 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
   };
 
   const handleRefresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    const refreshed = await refresh();
-    if (refreshed) setSelectedIds(new Set());
-    setRefreshing(false);
+    if (refreshStatus === "refreshing") return;
+    setRefreshStatus("refreshing");
+    try {
+      const refreshed = await refresh();
+      if (refreshed) {
+        setSelectedIds(new Set());
+        setRefreshStatus("success");
+      } else {
+        setRefreshStatus("error");
+      }
+    } catch (error) {
+      console.error("Failed to refresh dashboard", error);
+      setRefreshStatus("error");
+    }
   };
+
+  const refreshLabel = refreshStatus === "refreshing"
+    ? "刷新中…"
+    : refreshStatus === "success"
+      ? "已刷新"
+      : refreshStatus === "error" ? "刷新失败" : "刷新";
 
   if (loading) return null;
 
@@ -169,8 +191,15 @@ export function Dashboard({ db, isExample, pendingCount, hasApi, onGoToReview, o
         <button className="cta-btn" onClick={onGoToReview} type="button">
           每日回味 →
         </button>
-        <button className="dashboard-refresh" disabled={refreshing} onClick={handleRefresh} type="button">
-          {refreshing ? "刷新中…" : "刷新"}
+        <button
+          aria-live="polite"
+          className="dashboard-refresh"
+          data-refresh-status={refreshStatus}
+          disabled={refreshStatus === "refreshing"}
+          onClick={handleRefresh}
+          type="button"
+        >
+          {refreshLabel}
         </button>
       </div>
     </>

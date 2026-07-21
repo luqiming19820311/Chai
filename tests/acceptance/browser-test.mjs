@@ -1218,6 +1218,18 @@ try {
   assert(!knownAfterRestore.includes("method"), "总览移回生词后同步网页已掌握词集合");
   assert(true, "选中已掌握词后可批量移回生词并刷新统计");
 
+  const unchangedCountBeforeRefresh = await optionsPage.$eval(
+    '.stat-card-action[data-vocab-status="new"] .stat-num', item => item.textContent?.trim());
+  await optionsPage.click(".dashboard-refresh");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector(".dashboard-refresh")?.textContent?.trim() === "已刷新");
+  const unchangedCountAfterRefresh = await optionsPage.$eval(
+    '.stat-card-action[data-vocab-status="new"] .stat-num', item => item.textContent?.trim());
+  assert(unchangedCountAfterRefresh === unchangedCountBeforeRefresh,
+    "总览数据未变化时仍明确提示刷新完成");
+  await optionsPage.waitForFunction(() =>
+    document.querySelector(".dashboard-refresh")?.textContent?.trim() === "刷新");
+
   await runtimeMessage({
     type: "addToVocab",
     word: "whenever",
