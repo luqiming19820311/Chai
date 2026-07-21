@@ -6,6 +6,8 @@ const WORD_ANALYSIS_TIMEOUT_MS = 15_000;
 const WORD_ANALYSIS_MAX_TOKENS = 320;
 const GLM_WORD_ANALYSIS_TIMEOUT_MS = 25_000;
 const GLM_WORD_ANALYSIS_MAX_TOKENS = 1024;
+const KIMI_CODING_WORD_ANALYSIS_TIMEOUT_MS = 60_000;
+const KIMI_CODING_WORD_ANALYSIS_MAX_TOKENS = 16_000;
 
 export interface WordAnalysisInput {
   word: string;
@@ -77,8 +79,13 @@ export async function analyzeWord(
     }, WORD_ANALYSIS_TIMEOUT_MS);
   } else {
     const isGlm = /^https:\/\/open\.bigmodel\.cn\/api\/(?:coding\/)?paas\/v4\/?$/i.test(config.baseUrl);
-    const maxTokens = isGlm ? GLM_WORD_ANALYSIS_MAX_TOKENS : WORD_ANALYSIS_MAX_TOKENS;
-    const timeoutMs = isGlm ? GLM_WORD_ANALYSIS_TIMEOUT_MS : WORD_ANALYSIS_TIMEOUT_MS;
+    const isKimiCoding = /^https:\/\/api\.kimi\.com\/coding\/?$/i.test(config.baseUrl);
+    const maxTokens = isGlm
+      ? GLM_WORD_ANALYSIS_MAX_TOKENS
+      : isKimiCoding ? KIMI_CODING_WORD_ANALYSIS_MAX_TOKENS : WORD_ANALYSIS_MAX_TOKENS;
+    const timeoutMs = isGlm
+      ? GLM_WORD_ANALYSIS_TIMEOUT_MS
+      : isKimiCoding ? KIMI_CODING_WORD_ANALYSIS_TIMEOUT_MS : WORD_ANALYSIS_TIMEOUT_MS;
     const { url, body, headers } = buildOpenAIRequest(prompt, config, maxTokens);
     response = await fetchWithTimeout(url, {
       method: "POST",

@@ -417,17 +417,33 @@ try {
   console.log("\n[Word explanation vocabulary capture]");
   const originalWordCaptureConfig = await runtimeMessage({ type: "getConfig" });
   const wordCaptureConfig = structuredClone(originalWordCaptureConfig);
-  wordCaptureConfig.llm.activeProvider = "chatgpt";
-  wordCaptureConfig.llm.providers.chatgpt.apiKey = "local-mock-key";
+  wordCaptureConfig.llm.activeProvider = "kimi_coding";
+  wordCaptureConfig.llm.providers.kimi_coding.apiKey = "local-mock-key";
   await worker.evaluate(() => {
     globalThis.__acceptanceWordAnalysisRequests = 0;
     globalThis.__acceptanceOriginalFetch = globalThis.fetch;
-    globalThis.fetch = async () => {
+    globalThis.fetch = async (input, init) => {
       globalThis.__acceptanceWordAnalysisRequests += 1;
+      const body = JSON.parse(String(init?.body));
+      const isKimiCodingRequest = String(input) === "https://api.kimi.com/coding/v1/chat/completions";
+      if (!isKimiCodingRequest || body.temperature !== undefined || body.max_tokens < 16_000) {
+        return new Response("invalid Kimi Coding request", { status: 400 });
+      }
+      const prompt = String(body.messages?.at(-1)?.content ?? "");
+      const content = prompt.includes("Analyze the sentence below")
+        ? JSON.stringify({
+            structure: "主语 + 谓语 + 宾语 + 定语从句 + 状语",
+            components: [
+              { role: "subject", label: "主语", text: "Smart Lock U400", meaning: "U400 智能门锁" },
+              { role: "object", label: "宾语", text: "unique guest codes", meaning: "独立的访客密码" },
+            ],
+            translation: "U400 智能门锁提供独立的访客密码，这些密码会在退房时自动失效。",
+          })
+        : JSON.stringify({
+            explanation: "这里的 guest 指临时访客，强调门锁可为访客设置独立密码。",
+          });
       return new Response(JSON.stringify({
-        choices: [{ message: { content: JSON.stringify({
-          explanation: "这里的 guest 指临时访客，强调门锁可为访客设置独立密码。",
-        }) } }],
+        choices: [{ message: { content } }],
       }), { headers: { "content-type": "application/json" } });
     };
   });
@@ -445,6 +461,7 @@ try {
   await wordCapturePage.waitForFunction(() =>
     document.querySelector(".enlearn-tooltip")?.dataset.state === "expanded" &&
     document.querySelector(".enlearn-tooltip-explanation")?.textContent?.includes("临时访客"));
+  assert(true, "Kimi for Coding 拆词请求可返回并显示 AI 讲解");
   const analysisRequestCount = await worker.evaluate(() => globalThis.__acceptanceWordAnalysisRequests);
   await wordCapturePage.mouse.move(0, 0);
   await wordCapturePage.$eval('.enlearn-word[data-word="codes"]', word => {
@@ -520,6 +537,12 @@ try {
   );
   await wordCaptureOptionsPage.screenshot({ path: "/tmp/chai-dashboard-ai-explanation.png", fullPage: true });
   await wordCaptureOptionsPage.close();
+  await wordCapturePage.click(".enlearn-tooltip-sentence-analyze");
+  await wordCapturePage.waitForFunction(() =>
+    document.querySelector(".enlearn-tooltip")?.dataset.state === "expanded" &&
+    document.querySelector(".enlearn-sentence-summary")?.textContent?.includes("主语") &&
+    document.querySelector(".enlearn-sentence-translation")?.textContent?.includes("智能门锁"));
+  assert(true, "Kimi for Coding 句型分析请求可返回并显示结构与整句翻译");
   await controlPage.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("openen-data");

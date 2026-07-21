@@ -120,6 +120,17 @@ describe("buildOpenAIRequest", () => {
     expect(body.response_format).toEqual({ type: "json_object" });
   });
 
+  it("Kimi for Coding 使用思考模型的默认 temperature", () => {
+    const { body } = buildOpenAIRequest("test", {
+      ...openaiConfig,
+      baseUrl: "https://api.kimi.com/coding",
+      model: "kimi-for-coding",
+    });
+
+    expect(body).not.toHaveProperty("temperature");
+    expect(body.response_format).toEqual({ type: "json_object" });
+  });
+
   it("headers 包含 Authorization", () => {
     const { headers } = buildOpenAIRequest("test", openaiConfig);
     expect(headers.Authorization).toBe("Bearer sk-test-key-456");

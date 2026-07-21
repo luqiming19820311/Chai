@@ -116,7 +116,7 @@ export function buildGeminiRequest(prompt: string, config: LLMConfig, maxOutputT
 export interface OpenAIRequestBody {
   model: string;
   messages: { role: string; content: string }[];
-  temperature: number;
+  temperature?: number;
   response_format?: { type: string };
   thinking?: { type: "disabled" };
   max_tokens?: number;
@@ -130,6 +130,7 @@ export function buildOpenAIRequest(
 ): { url: string; body: OpenAIRequestBody; headers: Record<string, string> } {
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
   const isGlmEndpoint = /^https:\/\/open\.bigmodel\.cn\/api\/(?:coding\/)?paas\/v4$/i.test(baseUrl);
+  const isKimiCodingEndpoint = /^https:\/\/api\.kimi\.com\/coding$/i.test(baseUrl);
   const url = `${baseUrl}${isGlmEndpoint ? "/chat/completions" : "/v1/chat/completions"}`;
 
   const body: OpenAIRequestBody = {
@@ -138,8 +139,8 @@ export function buildOpenAIRequest(
       { role: "system", content: "You are a helpful English reading assistant. Always respond with valid JSON." },
       { role: "user", content: prompt },
     ],
-    temperature: 0.1,
     response_format: { type: "json_object" },
+    ...(!isKimiCodingEndpoint ? { temperature: 0.1 } : {}),
   };
   if (/^https:\/\/api\.deepseek\.com\/?$/i.test(config.baseUrl) || isGlmEndpoint) {
     body.thinking = { type: "disabled" };

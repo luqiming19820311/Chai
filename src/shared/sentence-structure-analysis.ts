@@ -9,6 +9,8 @@ import { fetchWithTimeout } from "./llm-request.ts";
 
 const SENTENCE_STRUCTURE_TIMEOUT_MS = 25_000;
 const SENTENCE_STRUCTURE_MAX_TOKENS = 900;
+const KIMI_CODING_SENTENCE_STRUCTURE_TIMEOUT_MS = 60_000;
+const KIMI_CODING_SENTENCE_STRUCTURE_MAX_TOKENS = 16_000;
 
 const VALID_ROLES = new Set<SentenceComponentRole>([
   "subject", "predicate", "object", "complement",
@@ -97,15 +99,23 @@ export async function analyzeSentenceStructure(
   signal?: AbortSignal,
 ): Promise<SentenceStructureAnalysis> {
   const prompt = buildSentenceStructurePrompt(sentence);
+  const isKimiCoding = config.format === "openai-compatible" &&
+    /^https:\/\/api\.kimi\.com\/coding\/?$/i.test(config.baseUrl);
+  const maxTokens = isKimiCoding
+    ? KIMI_CODING_SENTENCE_STRUCTURE_MAX_TOKENS
+    : SENTENCE_STRUCTURE_MAX_TOKENS;
+  const timeoutMs = isKimiCoding
+    ? KIMI_CODING_SENTENCE_STRUCTURE_TIMEOUT_MS
+    : SENTENCE_STRUCTURE_TIMEOUT_MS;
   const request = config.format === "gemini"
-    ? buildGeminiRequest(prompt, config, SENTENCE_STRUCTURE_MAX_TOKENS)
-    : buildOpenAIRequest(prompt, config, SENTENCE_STRUCTURE_MAX_TOKENS);
+    ? buildGeminiRequest(prompt, config, maxTokens)
+    : buildOpenAIRequest(prompt, config, maxTokens);
   const response = await fetchWithTimeout(request.url, {
     method: "POST",
     headers: request.headers,
     body: JSON.stringify(request.body),
     signal,
-  }, SENTENCE_STRUCTURE_TIMEOUT_MS);
+  }, timeoutMs);
   if (!response.ok) throw new Error(`句型分析请求失败 (${response.status})`);
   const data = await response.json();
   return parseSentenceStructureJson(extractResponseText(data, config.format));

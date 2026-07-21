@@ -1,8 +1,8 @@
-# Chai / 拆 V2.0.2 项目上下文
+# Chai / 拆 V2.0.3 项目上下文
 
 > 下一次 Codex 会话的权威恢复入口。用于快速了解当前版本、整体架构、关键决策、已完成工作、重要文件和发布方式。
 >
-> 最后更新：2026-07-20
+> 最后更新：2026-07-21
 
 ## 1. 当前状态
 
@@ -10,11 +10,13 @@
 - 本地目录：`/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0`
 - Public 仓库：<https://github.com/luqiming19820311/Chai>
 - 默认分支：`main`
-- V2.0.2 开发分支：`codex/add-coding-providers`
-- Manifest 版本：`2.0.2`
-- Release Tag：`V2.0.2`
-- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.2>
-- Chrome / Edge 安装包：`Chai-V2.0.2.zip`
+- V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
+- Manifest 版本：`2.0.3`
+- Release Tag：`V2.0.3`
+- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.3>
+- Chrome / Edge 安装包：`Chai-V2.0.3.zip`
+- Firefox 安装包：`Chai-Firefox-V2.0.3.zip`
+- Firefox 审核源码包：`Chai-Source-V2.0.3.zip`
 - 本地安装包目录：`/Users/luqiming/Downloads/work/codex/baitr/安装文件`
 
 新会话接手后先执行：
@@ -31,18 +33,18 @@ npm run build
 npm run test:acceptance
 ```
 
-## 2. V2.0.2 发布备注
+## 2. V2.0.3 发布备注
 
-### 新增
+### 修复
 
-- 添加订阅制 Coding API：Kimi for Coding、GLM for Coding、MiniMax for Coding、MiMo for Coding。
-- 同时补充 GLM、MiniMax、MiMo 普通 API，共支持 12 个 Provider 入口。
-- 点击“+ 生词”时，同时收藏离线词典释义和成功返回的拆词 AI 语境解释。
-- 总览生词表同时显示词典释义与已收藏的 AI 解释；没有 AI 解释时不重复显示词典释义。
+- 修复 Kimi for Coding 连接测试成功，但 Tooltip“拆词”无法返回 AI 解释的问题。
+- 修复同一 Provider 下“句型分析”无法输出句子结构和整句翻译的问题。
+- Kimi Coding 请求不再发送与思考模型冲突的固定 `temperature`。
+- 为 Kimi Coding 的拆词和句型分析分别提供 16,000 tokens 输出预算和 60 秒超时；其他 Provider 参数保持不变。
 
 ### 已知问题
 
-- 猜字查词时的反应速度仍可能较慢。客户端已经限制输出、增加超时并取消过期请求，但实际速度仍受 Provider、模型负载、网络区域和限流影响。
+- 猜字查词时的反应速度仍可能较慢。客户端已经按 Provider 设置输出预算、超时并取消过期请求，但实际速度仍受模型思考过程、Provider 负载、网络区域和限流影响。
 
 ## 3. 产品定位与范围
 
@@ -120,7 +122,9 @@ Options（src/options，React）
 - 句型分析坚持“选区优先，当前整句兜底”。
 - 同一标签页的新分析会取消旧请求；不同标签页互不影响。
 - 拆词结果使用页面级缓存；切词、失败或过期响应必须清空当前可收藏解释，避免串词。
-- 拆词默认限制输出并设置超时；GLM 使用更高 token 上限和更长超时。Provider 实际响应速度仍不可由客户端完全控制。
+- 拆词和句型分析默认限制输出并设置超时；GLM 使用非思考模式及独立预算，Kimi Coding 保持思考模式且不显式传入 `temperature`。
+- Kimi Coding 的 `reasoning_content` 与最终内容共享输出预算，因此拆词和句型分析使用 16,000 tokens / 60 秒；其他 Provider 继续使用原参数。
+- Provider 实际响应速度仍不可由客户端完全控制，速度问题应同时检查模型思考、重复请求、超时和网络。
 
 ### 5.4 生词与 AI 解释分层保存
 
@@ -138,7 +142,16 @@ Options（src/options，React）
 - 版本号必须在 `manifest.json`、Tag、Release 标题、安装包和本文件中一致。
 - 不提交 `.env`、API Key、`node_modules`、`dist`、本地 ZIP 或 `_local`。
 
-## 6. V2.0.2 已完成部分
+## 6. V2.0.3 已完成部分
+
+### Kimi for Coding 兼容性修复
+
+- Kimi Coding OpenAI-compatible 请求使用官方 Endpoint：`https://api.kimi.com/coding/v1/chat/completions`。
+- 真实分析请求不再携带固定 `temperature: 0.1`，保留 Kimi Coding 模型默认思考行为。
+- 拆词从普通 Provider 的 320 tokens / 15 秒切换为 Kimi 专属 16,000 tokens / 60 秒。
+- 句型分析从普通 Provider 的 900 tokens / 25 秒切换为 Kimi 专属 16,000 tokens / 60 秒。
+- 连接测试、拆词和句型分析使用同一 Provider 配置，但分别保留适合各自用途的请求大小。
+- 浏览器验收模拟 Kimi 接口严格拒绝错误参数，并验证拆词解释、句子结构与整句翻译均能渲染。
 
 ### Provider 与设置
 
@@ -175,6 +188,8 @@ Options（src/options，React）
 - `src/shared/provider-models.ts`：模型过滤、动态目录和当前模型保留。
 - `src/shared/llm-connection.ts`：各 Provider 连接测试和最小请求。
 - `src/shared/llm-adapter.ts`：Provider 请求参数和结构化输出。
+- `src/shared/word-analysis.ts`：Kimi Coding 拆词专属输出预算、超时和响应解析。
+- `src/shared/sentence-structure-analysis.ts`：Kimi Coding 句型分析专属输出预算与超时。
 - `src/options/constants.ts`、`src/options/tabs/Settings.tsx`、`options.css`：两组 Provider、订阅标识、专用提示和设置样式。
 
 ### 拆词收藏
@@ -190,12 +205,15 @@ Options（src/options，React）
 ### 测试与文档
 
 - `src/__tests__/word-tooltip-view.test.ts`：成功、缓存、空白、失败、切词和过期解释回归。
+- `src/__tests__/llm-adapter.test.ts`：验证 Kimi Coding 不发送冲突的固定 `temperature`。
+- `src/__tests__/word-analysis.test.ts`：验证 Kimi Coding 拆词预算、超时和响应解析。
+- `src/__tests__/sentence-structure-analysis.test.ts`：验证 Kimi Coding 句型分析预算、超时和结构化结果。
 - `src/__tests__/db.test.ts`：词典/AI 分层、回退和重复遇词回归。
 - `src/__tests__/dashboard-vocab.test.ts`：总览语境合并和词典回退去重。
 - `src/__tests__/config-storage.test.ts`、`provider-models.test.ts`、`llm-connection.test.ts` 等：新增 Provider 配置与模型回归。
 - `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收。
 - `docs/architecture.md`、`docs/design.md`、`docs/testing.md`：同步架构、设计和测试约定。
-- `manifest.json`：版本更新为 `2.0.2`。
+- `manifest.json`：版本更新为 `2.0.3`。
 
 ## 8. 验证门禁
 
@@ -207,30 +225,31 @@ npm test
 npm run release
 npm run test:acceptance
 git diff --check
-unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.2.zip
+unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.3.zip
 ```
 
-V2.0.2 验证基线：
+V2.0.3 验证基线：
 
 - TypeScript 类型检查通过。
-- 34 个测试文件、409 个单元测试通过。
-- Chrome 真实浏览器验收通过，包含新增生词 AI 解释和全部相邻功能。
+- 34 个测试文件、414 个单元测试通过。
+- Chrome 真实浏览器验收通过，包含 Kimi Coding 拆词、句型分析、生词 AI 解释和全部相邻功能。
 - ZIP 必须通过完整性检查，且解压目录与最终 `dist/` 一致。
 
 ## 9. Git 与发布策略
 
 - `origin`：`https://github.com/luqiming19820311/Chai.git`
 - Public 仓库默认分支：`main`
-- V2.0.2 源分支：`codex/add-coding-providers`
-- Tag：`V2.0.2`
-- Release 标题：`Chai V2.0.2`
-- Release 附件：`Chai-V2.0.2.zip`
+- V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
+- Tag：`V2.0.3`
+- Release 标题：`Chai V2.0.3`
+- Release 附件：`Chai-V2.0.3.zip`、`Chai-Firefox-V2.0.3.zip`、`Chai-Source-V2.0.3.zip`
 - Commit message 使用英文类型和中文描述。
 
 ## 10. 下一会话注意事项
 
 - 优先读取本文件，再核对 `git status -sb`、Tag、Release 和远程默认分支。
 - 猜字查词速度较慢是当前已知问题；先测量 Provider 请求耗时、模型输出长度、超时、重复请求和用户网络，不要只改前端动画。
+- Kimi Coding 当前必须保持模型默认 `temperature`；拆词和句型分析的 16,000 tokens / 60 秒是 Provider 专属兼容策略，不要扩散到其他 Provider。
 - 新 Provider 必须继续从共享 registry 派生，不能在设置页重复硬编码。
 - 普通版与 Coding 订阅版的 Key、模型、Endpoint 和用途提示必须保持隔离。
 - Tooltip 拆词与句型分析必须互斥；选区优先、整句兜底和过期响应保护不能移除。

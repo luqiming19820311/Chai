@@ -32,7 +32,17 @@ const openaiConfig: LLMConfig = {
   model: "openai-test",
 };
 
-afterEach(() => vi.unstubAllGlobals());
+const kimiCodingConfig: LLMConfig = {
+  format: "openai-compatible",
+  apiKey: "kimi-code-key",
+  baseUrl: "https://api.kimi.com/coding",
+  model: "kimi-for-coding",
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("buildSentenceStructurePrompt", () => {
   it("要求动态语法成分、逐项语境义和严格 JSON", () => {
@@ -95,6 +105,43 @@ describe("analyzeSentenceStructure", () => {
       .resolves.toMatchObject({ translation: expect.stringContaining("Monogram") });
     const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body)).max_tokens).toBe(900);
+  });
+
+  it("Kimi for Coding 句型分析为思考内容预留足够输出预算", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: validJson } }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(analyzeSentenceStructure(sentence, kimiCodingConfig))
+      .resolves.toMatchObject({ translation: expect.stringContaining("Monogram") });
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body).not.toHaveProperty("temperature");
+    expect(body.max_tokens).toBe(16_000);
+  });
+
+  it("Kimi for Coding 句型分析等待 60 秒后才报告超时", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("aborted", "AbortError"));
+      });
+    })));
+
+    let failure: unknown;
+    const request = analyzeSentenceStructure(sentence, kimiCodingConfig).catch((error: unknown) => {
+      failure = error;
+    });
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(aborted).toBe(false);
+    expect(failure).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(35_000);
+    await request;
+    expect(aborted).toBe(true);
+    expect(failure).toEqual(new Error("模型请求超时，请重试"));
   });
 
   it("对空响应和 HTTP 失败抛出标准错误", async () => {
