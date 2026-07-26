@@ -9,7 +9,9 @@ import {
 import { testLLMConnection } from "../../shared/llm-connection.ts";
 import {
   fetchProviderModels,
+  loadProviderModelCatalog,
   mergeModelOptions,
+  saveProviderModelCatalog,
   selectAvailableModel,
   updateModelCatalog,
   type ProviderModelCatalog,
@@ -56,6 +58,16 @@ export function Settings({
   const [modelCatalogStatus, setModelCatalogStatus] = useState<Record<ProviderKey, "idle" | "loading" | "ready">>(
     () => createProviderRecord("idle"),
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    loadProviderModelCatalog(chrome.storage.local, cachedModelCatalog).then((catalog) => {
+      if (cancelled) return;
+      cachedModelCatalog = catalog;
+      setAvailableModels(catalog);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Sync activeProvider from config once loaded
   useEffect(() => {
@@ -105,11 +117,10 @@ export function Settings({
         ...config.llm.providers,
         [provider]: { ...pc, model: selectedModel },
       };
-      setAvailableModels((prev) => {
-        const updated = updateModelCatalog(prev, provider, models);
-        cachedModelCatalog = updated;
-        return updated;
-      });
+      const updatedCatalog = updateModelCatalog(cachedModelCatalog, provider, models);
+      cachedModelCatalog = updatedCatalog;
+      setAvailableModels(updatedCatalog);
+      await saveProviderModelCatalog(chrome.storage.local, updatedCatalog).catch(() => {});
       setModelCatalogStatus((prev) => ({ ...prev, [provider]: "ready" }));
       if (selectedModel !== pc.model) {
         await updateLLM((current) => ({

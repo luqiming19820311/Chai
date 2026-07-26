@@ -1,5 +1,5 @@
 import type { ProviderKey } from "./types.ts";
-import { PROVIDER_META } from "./types.ts";
+import { PROVIDER_KEYS, PROVIDER_META } from "./types.ts";
 import { providerHttpErrorMessage } from "./provider-errors.ts";
 
 export interface ModelListRequest {
@@ -8,6 +8,13 @@ export interface ModelListRequest {
 }
 
 export type ProviderModelCatalog = Record<ProviderKey, string[]>;
+
+export interface ProviderModelCatalogStorage {
+  get(key: string): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+}
+
+const PROVIDER_MODEL_CATALOG_STORAGE_KEY = "providerModelCatalog";
 
 interface GeminiModel {
   name?: string;
@@ -104,6 +111,44 @@ export function updateModelCatalog(
   models: string[],
 ): ProviderModelCatalog {
   return { ...catalog, [provider]: models };
+}
+
+export async function loadProviderModelCatalog(
+  storage: ProviderModelCatalogStorage,
+  fallback: ProviderModelCatalog,
+): Promise<ProviderModelCatalog> {
+  const catalog = Object.fromEntries(
+    PROVIDER_KEYS.map(provider => [provider, [...fallback[provider]]]),
+  ) as ProviderModelCatalog;
+
+  try {
+    const stored = await storage.get(PROVIDER_MODEL_CATALOG_STORAGE_KEY);
+    const value = stored[PROVIDER_MODEL_CATALOG_STORAGE_KEY];
+    if (!value || typeof value !== "object") return catalog;
+
+    for (const provider of PROVIDER_KEYS) {
+      const models = (value as Partial<Record<ProviderKey, unknown>>)[provider];
+      if (!Array.isArray(models)) continue;
+      const normalized = unique(models.flatMap(model =>
+        typeof model === "string" && model.trim() ? [model.trim()] : []
+      ));
+      if (normalized.length > 0) catalog[provider] = normalized;
+    }
+  } catch {
+    return catalog;
+  }
+
+  return catalog;
+}
+
+export async function saveProviderModelCatalog(
+  storage: ProviderModelCatalogStorage,
+  catalog: ProviderModelCatalog,
+): Promise<void> {
+  const stored = Object.fromEntries(
+    PROVIDER_KEYS.map(provider => [provider, [...catalog[provider]]]),
+  ) as ProviderModelCatalog;
+  await storage.set({ [PROVIDER_MODEL_CATALOG_STORAGE_KEY]: stored });
 }
 
 export async function fetchProviderModels(

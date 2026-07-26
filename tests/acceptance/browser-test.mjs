@@ -23,11 +23,30 @@ const server = createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(`<!doctype html>
     <html lang="en">
-      <head><title>拆 acceptance fixture</title></head>
+      <head>
+        <title>拆 acceptance fixture</title>
+        <style>.reddit-card * { border-style: none !important; }</style>
+      </head>
       <body><main id="content">
         <p>This initial paragraph contains enough English words to verify that the extension scans ordinary local web pages without depending on an external website.</p>
         <p id="vocab-regression">One Aqara Forum member created a World Cup automation that: Detects live matches via a custom API. Uses AI to generate team-inspired lighting. Adjusts brightness before kickoff. Announces the start of each match automatically. A great example of event-driven smart home automation.</p>
         <p id="tooltip-regression">Smart Lock U400: unique guest codes that expire at checkout, automatically.</p>
+        <div id="mixed-block-regression">
+          This page allows you to request an IP change for a specific service.<br><br>
+          The cost of IP change submitted via this form is $7.39. After payment is received we will perform the following:<br><br>
+          <ul><li>We will verify that it is accessible from all continents.</li></ul>
+          <br>All data will be preserved, however we do recommend that you have a backup, just in case.<br><br>
+          Once you click the button below, a new support ticket will be created, and an automated response will be sent to you. Please review the automatic response as it contains important information about how this request is handled.<br><br>
+          Please select a service below to initiate IP change:
+          <table id="mixed-block-table"><tbody><tr><td>approved-bird-1.localdomain</td><td><button>Request IP Change</button></td></tr></tbody></table>
+        </div>
+        <shreddit-post class="reddit-card" style="display: block; position: relative">
+          <a id="reddit-card-overlay" slot="full-post-link" href="#reddit-card-overlay-navigated" style="position: absolute; inset: 0"></a>
+          <a id="reddit-title-regression-link" slot="title" href="https://www.reddit.com/r/bangalorejob/comments/1v4foni/indian_fresher_job_market_is_brutal_even_with/">Indian fresher job market is brutal even with strong coding profiles</a>
+          <a id="reddit-pointer-regression-link" class="pointer-events-none" href="#reddit-pointer-regression-navigated" style="pointer-events: none">
+            <p id="reddit-pointer-regression">This Reddit post contains a unique manufacturer discussion with enough English words for reliable annotation testing.</p>
+          </a>
+        </shreddit-post>
         <p id="sentence-selection-regression">A carefully selected English sentence proves that selection takes priority over nearby context.</p>
         <p id="social-selection-regression">Eren Chen @ErenChenAI · 17h My favorite moment from the entire URKL Robot Fight! One brutal kick sent the robot's head hanging loose. and it somehow kept fighting like nothing happened</p>
         <p id="assist-regression">Now that we merged ChatGPT and Codex, what should we merge next? What's the double or nothing move.</p>
@@ -79,6 +98,48 @@ try {
   await contentPage.waitForSelector("#enlearn-styles", { timeout: 5_000 });
   assert(await contentPage.$(".enlearn-tooltip") !== null, "样式与 Tooltip 正常注入");
 
+  const mixedBlockTexts = [
+    "This page allows you to request an IP change for a specific service.",
+    "The cost of IP change submitted via this form is $7.39. After payment is received we will perform the following:",
+    "All data will be preserved, however we do recommend that you have a backup, just in case.",
+    "Once you click the button below, a new support ticket will be created, and an automated response will be sent to you. Please review the automatic response as it contains important information about how this request is handled.",
+    "Please select a service below to initiate IP change:",
+  ];
+  await contentPage.waitForFunction(expectedTexts => expectedTexts.every(expected => {
+    const rendered = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    return Boolean(rendered?.querySelector('.enlearn-word[data-def]:not([data-def=""])'));
+  }), { timeout: 2_000 }, mixedBlockTexts);
+  const mixedBlockState = await contentPage.evaluate(expectedTexts => ({
+    renderedCount: expectedTexts.filter(expected => Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .some(element => element.getAttribute("data-original") === expected)).length,
+    paymentDefinition: Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expectedTexts[1])
+      ?.querySelector('.enlearn-word[data-word="payment"]')?.getAttribute("data-def"),
+    automatedDefinition: Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expectedTexts[3])
+      ?.querySelector('.enlearn-word[data-word="automated"]')?.getAttribute("data-def"),
+    directTextDisplay: getComputedStyle(Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expectedTexts[0])).display,
+    tableCount: document.querySelectorAll("#mixed-block-table").length,
+    buttonText: document.querySelector("#mixed-block-table button")?.textContent,
+  }), mixedBlockTexts);
+  assert(mixedBlockState.renderedCount === mixedBlockTexts.length, "混合块容器的直属说明文字全部生成标注节点");
+  assert(mixedBlockState.paymentDefinition?.includes("付款") && mixedBlockState.automatedDefinition?.includes("自动化"), "混合块直属文字使用离线中文词典释义");
+  assert(mixedBlockState.directTextDisplay === "inline", "混合块直属文字保持原有行内排版");
+  assert(mixedBlockState.tableCount === 1 && mixedBlockState.buttonText === "Request IP Change", "处理直属文字不改动同容器的表格与按钮");
+  const mixedPaymentWord = await contentPage.evaluateHandle(expected => Array.from(document.querySelectorAll(".enlearn-chunked"))
+    .find(element => element.getAttribute("data-original") === expected)
+    ?.querySelector('.enlearn-word[data-word="payment"]'), mixedBlockTexts[1]);
+  await mixedPaymentWord.asElement()?.hover();
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return getComputedStyle(tooltip).display !== "none" &&
+      tooltip.querySelector(".enlearn-tooltip-name")?.textContent === "payment" &&
+      tooltip.querySelector(".enlearn-tooltip-def")?.textContent?.includes("付款");
+  }, { timeout: 2_000 });
+  assert(true, "混合块直属文字可真实悬停显示中文释义");
+
   await contentPage.waitForFunction(() => {
     const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
       .find(element => element.getAttribute("data-original")?.startsWith("One Aqara"));
@@ -113,6 +174,84 @@ try {
     return tooltip && getComputedStyle(tooltip).display !== "none" && tooltip.textContent?.includes("人工智能");
   });
   assert(true, "标注词悬浮后显示中文释义");
+
+  const redditTitleOriginal = "Indian fresher job market is brutal even with strong coding profiles";
+  await contentPage.waitForFunction(expected => {
+    const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    return Boolean(chunk?.querySelector('.enlearn-word[data-word="market"]')?.getAttribute("data-def"));
+  }, { timeout: 2_000 }, redditTitleOriginal);
+  const redditTitleWord = await contentPage.evaluateHandle(expected => {
+    const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    return chunk?.querySelector('.enlearn-word[data-word="market"]');
+  }, redditTitleOriginal);
+  await redditTitleWord.asElement()?.hover();
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return getComputedStyle(tooltip).display !== "none" &&
+      tooltip.querySelector(".enlearn-tooltip-name")?.textContent === "market" &&
+      Boolean(tooltip.querySelector(".enlearn-tooltip-def")?.textContent?.trim());
+  }, { timeout: 2_000 });
+  const redditTitleHoverState = await redditTitleWord.asElement()?.evaluate(word => {
+    const rect = word.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      hitWord: hit?.getAttribute("data-word"),
+      borderBottomStyle: getComputedStyle(word).borderBottomStyle,
+    };
+  });
+  assert(redditTitleHoverState?.hitWord === "market", "Reddit 标题透明覆盖层不会挡住单词悬浮");
+  assert(redditTitleHoverState?.borderBottomStyle === "dotted", "Reddit 全局样式不会隐藏标题单词标记");
+  assert(true, "Reddit 标题单词悬浮后显示中文释义");
+
+  const redditOriginal = "This Reddit post contains a unique manufacturer discussion with enough English words for reliable annotation testing.";
+  await contentPage.waitForFunction(expected => {
+    const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    return Boolean(chunk?.querySelector('.enlearn-word[data-word="unique"]')?.getAttribute("data-def"));
+  }, {}, redditOriginal);
+  const redditPointerState = await contentPage.evaluate(expected => {
+    const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    const word = chunk?.querySelector('.enlearn-word[data-word="unique"]');
+    const link = word?.closest("a");
+    return {
+      definition: word?.getAttribute("data-def"),
+      linkPointerEvents: link ? getComputedStyle(link).pointerEvents : "",
+    };
+  }, redditOriginal);
+  assert(redditPointerState.definition === "a. 独一无二的, 独特的, 稀罕的", "Reddit 正文单词仍使用离线中文词典");
+  assert(redditPointerState.linkPointerEvents === "none", "Reddit 回归容器复现 pointer-events 禁用状态");
+  await contentPage.mouse.move(0, 0);
+  await wait(250);
+  const redditWord = await contentPage.evaluateHandle(expected => {
+    const chunk = Array.from(document.querySelectorAll(".enlearn-chunked"))
+      .find(element => element.getAttribute("data-original") === expected);
+    return chunk?.querySelector('.enlearn-word[data-word="unique"]');
+  }, redditOriginal);
+  await redditWord.asElement()?.hover();
+  await contentPage.waitForFunction(() => {
+    const tooltip = document.querySelector(".enlearn-tooltip");
+    return getComputedStyle(tooltip).display !== "none" &&
+      tooltip.querySelector(".enlearn-tooltip-name")?.textContent === "unique" &&
+      tooltip.querySelector(".enlearn-tooltip-def")?.textContent === "a. 独一无二的, 独特的, 稀罕的";
+  }, { timeout: 2_000 });
+  assert(true, "Reddit 禁用指针的正文中悬浮单词仍显示中文释义");
+  const redditHoverState = await redditWord.asElement()?.evaluate(word => {
+    const rect = word.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      hitWord: hit?.getAttribute("data-word"),
+      borderBottomStyle: getComputedStyle(word).borderBottomStyle,
+    };
+  });
+  assert(redditHoverState?.hitWord === "unique", "Reddit 帖子透明覆盖层不会挡住单词悬浮");
+  assert(redditHoverState?.borderBottomStyle === "dotted", "Reddit 全局样式不会隐藏单词标记");
+  await contentPage.evaluate(() => { location.hash = ""; });
+  await redditWord.asElement()?.click();
+  await wait(100);
+  assert(await contentPage.evaluate(() => location.hash === ""), "点击 Reddit 正文单词不会触发外层链接跳转");
 
   await contentPage.mouse.move(0, 0);
   await contentPage.$eval('.enlearn-word[data-word="unique"]', word => {
@@ -772,6 +911,10 @@ try {
     hostname: "127.0.0.1",
   });
   assert(disabledState.state === "disabled", "全局关闭优先于站点和页面状态");
+  await contentPage.waitForFunction(() =>
+    document.querySelectorAll("[data-enlearn-direct-text-source]").length === 0 &&
+    document.querySelectorAll(".enlearn-chunked").length === 0);
+  assert(true, "关闭扩展会完整还原混合块直属文字结构");
 
   const disabledPopup = await browser.newPage();
   await disabledPopup.goto(`chrome-extension://${extensionId}/popup.html`, { waitUntil: "domcontentloaded" });
@@ -1444,6 +1587,15 @@ try {
     await modelPage.$$eval(".settings-select option", options => options.map(option => option.value).join(",")) ===
       "deepseek-v4-flash,deepseek-v4-pro",
     "离开再进入设置页仍保留完整动态模型目录",
+  );
+  await modelPage.reload({ waitUntil: "domcontentloaded" });
+  await modelPage.waitForFunction(() =>
+    document.querySelector(".settings-provider-btn.active")?.getAttribute("data-provider") === "deepseek");
+  await modelPage.waitForSelector(".settings-select");
+  assert(
+    await modelPage.$$eval(".settings-select option", options => options.map(option => option.value).join(",")) ===
+      "deepseek-v4-flash,deepseek-v4-pro",
+    "关闭并重新打开管理页后仍保留完整动态模型目录",
   );
 
   const verifyNewProvider = async ({ provider, key, placeholder, expectedModels }) => {

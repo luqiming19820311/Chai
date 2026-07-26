@@ -2,11 +2,27 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildModelListRequest,
   fetchProviderModels,
+  loadProviderModelCatalog,
   mergeModelOptions,
   parseProviderModels,
+  saveProviderModelCatalog,
   selectAvailableModel,
   updateModelCatalog,
+  type ProviderModelCatalog,
+  type ProviderModelCatalogStorage,
 } from "../shared/provider-models.ts";
+
+class MemoryCatalogStorage implements ProviderModelCatalogStorage {
+  constructor(private data: Record<string, unknown> = {}) {}
+
+  async get(key: string): Promise<Record<string, unknown>> {
+    return { [key]: this.data[key] };
+  }
+
+  async set(items: Record<string, unknown>): Promise<void> {
+    this.data = { ...this.data, ...items };
+  }
+}
 
 describe("provider model catalog", () => {
   it.each([
@@ -106,6 +122,42 @@ describe("provider model catalog", () => {
 
     expect(updated.deepseek).toEqual(["deepseek-v4-flash", "deepseek-v4-pro"]);
     expect(updated.qwen).toBe(catalog.qwen);
+  });
+
+  it("restores the full fetched catalog after the settings page runtime is recreated", async () => {
+    const defaults = {
+      gemini: ["gemini-default"],
+      chatgpt: ["gpt-default"],
+      deepseek: ["deepseek-chat"],
+      qwen: ["qwen-default"],
+      kimi: ["kimi-default"],
+      kimi_coding: ["kimi-for-coding"],
+      minimax: ["MiniMax-M2.7"],
+      minimax_coding: ["MiniMax-M2.7"],
+      mimo: ["mimo-v2.5"],
+      mimo_coding: ["mimo-v2.5"],
+      glm: ["glm-5.2"],
+      glm_coding: ["GLM-4.7"],
+    } satisfies ProviderModelCatalog;
+    const fetched = updateModelCatalog(
+      defaults,
+      "glm_coding",
+      ["glm-4.5", "glm-4.5-air", "glm-4.6", "glm-4.7", "glm-5", "glm-5-turbo"],
+    );
+    const storage = new MemoryCatalogStorage();
+
+    await saveProviderModelCatalog(storage, fetched);
+    const restored = await loadProviderModelCatalog(storage, defaults);
+
+    expect(restored.glm_coding).toEqual([
+      "glm-4.5",
+      "glm-4.5-air",
+      "glm-4.6",
+      "glm-4.7",
+      "glm-5",
+      "glm-5-turbo",
+    ]);
+    expect(restored.deepseek).toEqual(["deepseek-chat"]);
   });
 
   it("rejects provider failures without leaking the response body", async () => {

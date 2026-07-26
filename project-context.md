@@ -2,7 +2,7 @@
 
 > 下一次 Codex 会话的权威恢复入口。用于快速了解当前版本、整体架构、关键决策、已完成工作、重要文件和发布方式。
 >
-> 最后更新：2026-07-21
+> 最后更新：2026-07-26
 
 ## 1. 当前状态
 
@@ -10,15 +10,15 @@
 - 本地目录：`/Users/luqiming/Downloads/work/codex/baitr/Chai-2.0`
 - Public 仓库：<https://github.com/luqiming19820311/Chai>
 - 默认分支：`main`
-- 当前开发分支：`main`（V2.0.4 本地安装包，未发布）
+- 当前开发分支：`codex/fix-reddit-word-tooltip`
 - V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
 - Manifest 版本：`2.0.4`
-- 本地 Chrome / Edge 安装包：`/Users/luqiming/Downloads/work/codex/baitr/安装文件/chai-V2.0.4.zip`
-- Release Tag：`V2.0.3`
-- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.3>
-- Chrome / Edge 安装包：`Chai-V2.0.3.zip`
-- Firefox 安装包：`Chai-Firefox-V2.0.3.zip`
-- Firefox 审核源码包：`Chai-Source-V2.0.3.zip`
+- 本地 Chrome / Edge 安装包：`/Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.4.zip`
+- Release Tag：`V2.0.4`
+- Release：<https://github.com/luqiming19820311/Chai/releases/tag/V2.0.4>
+- Chrome / Edge 安装包：`Chai-V2.0.4.zip`
+- Firefox 安装包：`Chai-Firefox-V2.0.4.zip`
+- Firefox 审核源码包：`Chai-Source-V2.0.4.zip`
 - 本地安装包目录：`/Users/luqiming/Downloads/work/codex/baitr/安装文件`
 
 新会话接手后先执行：
@@ -35,18 +35,21 @@ npm run build
 npm run test:acceptance
 ```
 
-## 2. V2.0.3 发布备注
+## 2. V2.0.4 发布备注
 
-### V2.0.3 之后的未发布功能
+### 新增
 
 - 设置页“外观”下新增“快捷键设置”，可分别录制“拆词”和“句型分析”组合键。
 - 组合键按下后先显示草稿，点击录制框外部才写入 `chrome.storage.sync`；Esc 取消，Backspace/Delete 清空，重复组合拒绝。
 - 快捷键只在当前生词 Tooltip 可见且扩展可用时生效，直接复用现有拆词和句型分析动作。
 - 网页输入框、可编辑区域、输入法组合、重复按键、Tooltip 隐藏以及标签页暂停/扩展停用时不会误触。
-- Manifest 仍为 `2.0.3`，尚未打包、发布或推送该功能。
 
 ### 修复
 
+- 修复 Provider 连接后能够获取模型列表，但关闭并重新打开管理页后动态模型目录丢失的问题。
+- 修复 Reddit 等站点正文链接使用 `pointer-events: none` 时，标记单词无法接收悬停事件的问题；点击保护仅作用于该类链接内的单词。
+- 修复 Reddit 标题存在绝对定位覆盖层时，标题虽然生成标记但无法悬停翻译的问题。
+- 修复标题和正文内嵌套结构、旧式混合块容器的直属文本没有生成虚线标记及翻译的问题。
 - 修复 Kimi for Coding 连接测试成功，但 Tooltip“拆词”无法返回 AI 解释的问题。
 - 修复同一 Provider 下“句型分析”无法输出句子结构和整句翻译的问题。
 - Kimi Coding 请求不再发送与思考模型冲突的固定 `temperature`。
@@ -164,7 +167,22 @@ Options（src/options，React）
 - `src/options/components/KeyboardShortcutSettings.tsx`：两项录制器、失焦保存、取消、清空、冲突和错误反馈。
 - `src/content/tooltip-shortcuts.ts`：捕获阶段监听、运行状态守卫、输入区避让和直接动作分发。
 - 设置布局宽屏双列、窄屏单列，并复用现有主题变量。
-- 新增 22 项单元测试；当前共 38 个测试文件、436 项测试通过，完整 Chrome 验收通过。
+- 新增 22 项快捷键单元测试，并通过完整 Chrome 验收。
+
+### 模型目录持久化
+
+- 动态模型列表与当前 Provider 配置一同保存，重新打开或刷新管理页时从持久化缓存恢复。
+- 缓存按 Provider 隔离；切换 Provider 不会显示其他 Provider 的目录，也不会覆盖用户当前选择。
+- 连接成功后仍会刷新官方模型目录，并继续执行文本模型过滤和当前模型保留规则。
+
+### 标题、正文与嵌套文本扫描
+
+- `.enlearn-word` 显式恢复 `pointer-events: auto`，保证其位于 Reddit 的不可命中链接中时仍可悬停。
+- 仅当单词位于 `pointer-events: none` 的链接内时阻止默认跳转，普通网页链接行为保持不变。
+- Reddit 标题选择器覆盖帖子列表与详情页的实际标题结构，并规避绝对定位覆盖层造成的命中问题。
+- 新增统一文本候选筛选：扫描块级元素的直属英文文本，同时跳过按钮、表单控件、脚本、代码和已处理节点。
+- 对混合容器的直属文本使用保持行内布局的包装节点，支持“段落 + 列表/表格/按钮”共存的旧式页面。
+- 停用扩展或清理页面时恢复原始文本结构，不改变站点自身 DOM 语义和其他页面功能。
 
 ### Kimi for Coding 兼容性修复
 
@@ -227,6 +245,14 @@ Options（src/options，React）
 - `src/options/components/VocabPill.tsx`、`src/options/tabs/Dashboard.tsx`、`options.css`：总览显示可换行 AI 解释。
 - `src/options/hooks/useReviewData.ts`、`src/options/tabs/DailyReview.tsx`：每日回味复用已保存 AI 解释并保持原交互。
 
+### 网页文本扫描与 Tooltip
+
+- `src/content/text-candidates.ts`：统一判断可扫描文本、混合块直属文本和应跳过的交互/代码节点。
+- `src/content/index.ts`：接入文本候选扫描、Reddit 标题处理、增量观察与停用清理。
+- `src/content/styles.ts`：恢复标记词命中检测，并保持嵌套文本包装的原始行内布局。
+- `src/content/word-tooltip.ts`：对 `pointer-events: none` 链接内的标记词增加严格限定的点击保护。
+- `src/options/tabs/Settings.tsx`：管理页初始化时恢复当前 Provider 的持久化模型目录。
+
 ### 测试与文档
 
 - `src/__tests__/keyboard-shortcuts.test.ts`、`shortcut-recorder.test.ts`、`keyboard-shortcut-settings.test.ts`、`tooltip-shortcuts.test.ts`：快捷键核心、录制器、设置 UI 和网页守卫。
@@ -237,7 +263,7 @@ Options（src/options，React）
 - `src/__tests__/db.test.ts`：词典/AI 分层、回退和重复遇词回归。
 - `src/__tests__/dashboard-vocab.test.ts`：总览语境合并和词典回退去重。
 - `src/__tests__/config-storage.test.ts`、`provider-models.test.ts`、`llm-connection.test.ts` 等：新增 Provider 配置与模型回归。
-- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收，并覆盖总览词表跨 Tab 状态及每日回味 AI 解释。
+- `tests/acceptance/browser-test.mjs`：完整 Tooltip、IndexedDB、总览、Popup、每日回味和 12 Provider 验收；覆盖模型目录重开恢复、Reddit 标题/正文悬停、链接点击保护、嵌套及混合块直属文本扫描。
 - `docs/architecture.md`、`docs/design.md`、`docs/testing.md`：同步架构、设计和测试约定。
 - `manifest.json`：当前本地安装包版本为 `2.0.4`。
 
@@ -251,7 +277,7 @@ npm test
 npm run release
 npm run test:acceptance
 git diff --check
-unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/chai-V2.0.4.zip
+unzip -t /Users/luqiming/Downloads/work/codex/baitr/安装文件/Chai-V2.0.4.zip
 ```
 
 V2.0.3 验证基线：
@@ -261,20 +287,21 @@ V2.0.3 验证基线：
 - Chrome 真实浏览器验收通过，包含 Kimi Coding 拆词、句型分析、生词 AI 解释和全部相邻功能。
 - ZIP 必须通过完整性检查，且解压目录与最终 `dist/` 一致。
 
-当前 `main` 的 V2.0.4 验证基线：
+当前 `codex/fix-reddit-word-tooltip` 的 V2.0.4 验证基线：
 
 - TypeScript 类型检查和构建通过。
-- 38 个测试文件、436 个单元测试通过。
-- Chrome 真实浏览器验收通过，覆盖录制、失焦保存、冲突、持久化、实时同步、两个动作触发和输入/暂停避让，并完成全部原有回归。
+- 38 个测试文件、437 个单元测试通过。
+- Chrome 真实浏览器验收通过，覆盖快捷键、模型目录持久化、Reddit 标题/正文、嵌套及混合块文本扫描、Tooltip 操作和全部原有回归。
+- BandwagonHost 实际页面的 5 个目标文本区域均生成带中文释义的标记，并保持原有行内布局。
 
 ## 9. Git 与发布策略
 
 - `origin`：`https://github.com/luqiming19820311/Chai.git`
 - Public 仓库默认分支：`main`
-- V2.0.3 源分支：`codex/fix-kimi-coding-word-analysis`
-- Tag：`V2.0.3`
-- Release 标题：`Chai V2.0.3`
-- Release 附件：`Chai-V2.0.3.zip`、`Chai-Firefox-V2.0.3.zip`、`Chai-Source-V2.0.3.zip`
+- V2.0.4 源分支：`codex/fix-reddit-word-tooltip`
+- Tag：`V2.0.4`
+- Release 标题：`Chai V2.0.4`
+- Release 附件：`Chai-V2.0.4.zip`、`Chai-Firefox-V2.0.4.zip`、`Chai-Source-V2.0.4.zip`
 - Commit message 使用英文类型和中文描述。
 
 ## 10. 下一会话注意事项
@@ -285,6 +312,8 @@ V2.0.3 验证基线：
 - 新 Provider 必须继续从共享 registry 派生，不能在设置页重复硬编码。
 - 普通版与 Coding 订阅版的 Key、模型、Endpoint 和用途提示必须保持隔离。
 - Tooltip 拆词与句型分析必须互斥；选区优先、整句兜底和过期响应保护不能移除。
+- 调整网页扫描时必须继续跳过脚本、样式、代码、表单控件和扩展自身节点；混合容器只处理直属文本，避免重复包装或破坏页面交互。
+- Reddit 的命中恢复和点击保护必须保持严格限定，不能全局阻止普通链接跳转。
 - 收藏时词典释义与 AI 解释必须分别存储；总览与每日回味都显示已有解释，但不得因此重新请求模型。
 - 不修改 IndexedDB schema；如确需修改公共数据结构或 schema，先征得用户确认。
 - 修改后至少运行类型检查、单元测试、构建和完整 Chrome 验收。

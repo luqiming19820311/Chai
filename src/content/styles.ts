@@ -64,7 +64,23 @@ export const ENLEARN_STYLES = `
 .enlearn-word {
   border-bottom: 1px dotted rgba(37, 99, 235, 0.45);
   cursor: pointer;
+  pointer-events: auto !important;
   transition: border-color 0.15s;
+}
+
+a.pointer-events-none .enlearn-word {
+  position: relative !important;
+  z-index: 1 !important;
+  border-bottom: 1px dotted rgba(37, 99, 235, 0.45) !important;
+}
+
+shreddit-post a[slot="title"].enlearn-original-hidden + .enlearn-chunked {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+shreddit-post a[slot="title"].enlearn-original-hidden + .enlearn-chunked .enlearn-word {
+  border-bottom: 1px dotted rgba(37, 99, 235, 0.45) !important;
 }
 
 .enlearn-word:hover {

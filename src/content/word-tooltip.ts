@@ -253,7 +253,13 @@ export function setupWordTooltip(options: WordTooltipOptions): void {
     sentenceAction.clearSelection();
     if (!shouldScheduleTooltipHide(mode, Boolean(sentencePanel))) hideTooltip();
   });
-
+  document.addEventListener("click", event => {
+    const word = (event.target as Element).closest?.(".enlearn-word");
+    const link = word?.closest("a[href]");
+    if (!link || getComputedStyle(link).pointerEvents !== "none") return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   document.addEventListener("mouseover", event => {
     if (actionBinding.shouldIgnoreWordHover(event)) return;
     const wordElement = (event.target as Element).closest?.(".enlearn-word") as HTMLElement | null;

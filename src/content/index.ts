@@ -23,6 +23,12 @@ import { setupWordTooltip } from "./word-tooltip.ts";
 import { bindAppearance } from "../shared/appearance.ts";
 import { loadExtensionJson } from "../shared/extension-data.ts";
 import { replaceKnownWords } from "../shared/mastered-words.ts";
+import {
+  BLOCK_TAGS,
+  SKIP_TAGS,
+  findMixedBlockTextSources,
+  unwrapDirectTextSources,
+} from "./text-candidates.ts";
 
 // ========== 词汇数据（运行时从扩展资源加载）==========
 
@@ -137,6 +143,7 @@ function deactivate(): void {
     w.classList.remove("enlearn-trigger-wrap");
     w.removeAttribute("data-enlearn-trigger");
   });
+  unwrapDirectTextSources();
 
   processedElements = new WeakSet<Element>();
   chrome.storage.onChanged.removeListener(onStorageChanged);
@@ -421,9 +428,9 @@ function saveSentenceQuiet(text: string, manual: boolean, newWords: string[]): v
  * 判断文本节点是否在 URL 链接内部（href 以 http 开头的 <a>）
  * @mention / #hashtag 等非 URL 链接不算
  */
-function isInsideUrlAnchor(node: Node): boolean {
+function isInsideUrlAnchor(node: Node, scanRoot?: Element): boolean {
   const anchor = (node.parentElement as Element | null)?.closest('a[href^="http"]');
-  return !!anchor;
+  return !!anchor && anchor !== scanRoot;
 }
 
 /**
@@ -470,7 +477,11 @@ interface Breakpoint {
  *
  * 核心原则：只动 text node，不动 element node → <a> 完整保留
  */
-function processElementWithLinks(el: Element, text: string): void {
+function processElementWithLinks(
+  el: Element,
+  text: string,
+  display: "block" | "inline" = "block",
+): void {
   // 1. 克隆
   const clone = el.cloneNode(true) as HTMLElement;
 
@@ -478,7 +489,7 @@ function processElementWithLinks(el: Element, text: string): void {
   const textNodes: Text[] = [];
   const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT, {
     acceptNode(node: Node) {
-      if (isInsideUrlAnchor(node)) return NodeFilter.FILTER_REJECT;
+      if (isInsideUrlAnchor(node, clone)) return NodeFilter.FILTER_REJECT;
       // 跳过纯空白节点
       if (!node.textContent || node.textContent.trim() === "") return NodeFilter.FILTER_SKIP;
       return NodeFilter.FILTER_ACCEPT;
@@ -573,7 +584,7 @@ function processElementWithLinks(el: Element, text: string): void {
 
   if (breakpoints.length === 0) {
     // 没有断点 → 保持原排版，但词汇标注仍独立显示
-    if (!insertVocabOnlyClone(el, clone, text, vocabAnnotations)) {
+    if (!insertVocabOnlyClone(el, clone, text, vocabAnnotations, display)) {
       addManualTrigger(el, text);
     }
     return;
@@ -589,7 +600,7 @@ function processElementWithLinks(el: Element, text: string): void {
     if (!entry) continue;
 
     // 安全检查：断点不能落在 <a> 内部
-    if (isInsideUrlAnchor(entry.node)) continue;
+    if (isInsideUrlAnchor(entry.node, clone)) continue;
 
     const localOffset = bp.offset - entry.globalStart;
     if (localOffset <= 0 || localOffset >= (entry.node.textContent?.length || 0)) continue;
@@ -628,7 +639,7 @@ function processElementWithLinks(el: Element, text: string): void {
   // 7. 标记为 chunked 元素
   clone.classList.add("enlearn-chunked");
   clone.setAttribute("data-original", text);
-  clone.style.setProperty("display", "block", "important");
+  clone.style.setProperty("display", display, "important");
 
   // 8. 复制字体样式 + 插入
   copyFontStyles(el, clone);
@@ -658,7 +669,7 @@ function applyVocabToClone(
   const textNodes: Text[] = [];
   const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT, {
     acceptNode(node: Node) {
-      if (isInsideUrlAnchor(node)) return NodeFilter.FILTER_REJECT;
+      if (isInsideUrlAnchor(node, clone)) return NodeFilter.FILTER_REJECT;
       if (!node.textContent || node.textContent.trim() === "") return NodeFilter.FILTER_SKIP;
       return NodeFilter.FILTER_ACCEPT;
     }
@@ -713,6 +724,7 @@ function insertVocabOnlyClone(
   clone: HTMLElement,
   text: string,
   annotations: { word: string; definition: string }[],
+  display: "block" | "inline" = "block",
 ): boolean {
   if (annotations.length === 0) return false;
 
@@ -720,7 +732,7 @@ function insertVocabOnlyClone(
   applyVocabToClone(clone, annotations);
   clone.classList.add("enlearn-chunked", "enlearn-vocab-only");
   clone.setAttribute("data-original", text);
-  clone.style.setProperty("display", "block", "important");
+  clone.style.setProperty("display", display, "important");
   copyFontStyles(originalEl, clone);
   insertChunkedElement(originalEl, clone);
   addManualTrigger(clone, text, originalEl);
@@ -736,6 +748,7 @@ const DOM_SELECTORS = [
   // Reddit
   '.Post-body p', '.Comment-body p',
   '[data-testid="post-content"] p',
+  'shreddit-post a[slot="title"]',
   'shreddit-post [slot="text-body"] p',
   '[id^="t3_"][id$="-post-rtjson-content"] p',
   // Medium + articles
@@ -746,24 +759,6 @@ const DOM_SELECTORS = [
   'section p', '.content p', '.post p', '.entry-content p',
   '.article-body p', '#content p', '.page-content p',
 ].join(", ");
-
-// 块级标签集合，用于判断"叶子文本块"
-const BLOCK_TAGS = new Set([
-  "DIV", "P", "LI", "BLOCKQUOTE", "TD", "TH",
-  "SECTION", "ARTICLE", "ASIDE", "MAIN", "DD", "DT", "FIGCAPTION",
-  "OL", "UL", "DL",
-  "H1", "H2", "H3", "H4", "H5", "H6",
-  "PRE", "HR", "TABLE", "FIGURE", "DETAILS", "SUMMARY",
-  "FORM", "FIELDSET",
-]);
-
-// 兜底扫描排除的标签
-const SKIP_TAGS = new Set([
-  "SCRIPT", "STYLE", "NOSCRIPT", "SVG", "CANVAS",
-  "VIDEO", "AUDIO", "IFRAME", "OBJECT", "EMBED",
-  "INPUT", "TEXTAREA", "SELECT", "BUTTON", "LABEL",
-  "NAV", "HEADER", "FOOTER",
-]);
 
 /**
  * 兜底扫描：找出页面上"文本密集的叶子块级元素"
@@ -853,6 +848,21 @@ function scanPage(root: Element = document.body): void {
     const text = extractTextFromDOM(el).trim();
     processedElements.add(el);
     processElementWithLinks(el, text);
+  }
+
+  // 第三轮：处理混合块容器中的直属长文本。
+  // 例如旧式页面会把说明文字、<br>、列表和表格都直接放在同一个 div 下；
+  // 叶子块扫描会跳过这种父容器，因此仅包装并处理其中的直属文本节点。
+  const directTextSources = findMixedBlockTextSources(root, text =>
+    text.length >= 10 && isEnglish(text) && text.split(/\s+/).length >= 8,
+  );
+  for (const source of directTextSources) {
+    if (processedElements.has(source)) continue;
+    if (source.closest(".enlearn-original-hidden")) continue;
+    const text = source.textContent?.trim() ?? "";
+    if (!text) continue;
+    processedElements.add(source);
+    processElementWithLinks(source, text, "inline");
   }
 }
 
